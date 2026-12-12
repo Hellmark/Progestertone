@@ -131,6 +131,6 @@ void app_main(void)
     } else {
         ESP_LOGI(TAG, "TRS MIDI in: off");
     }
-    ESP_ERROR_CHECK(ble_midi_init(CONFIG_PROGESTERTONE_BLE_NAME, on_ble_midi, NULL));
+    ESP_ERROR_CHECK(ble_midi_init(CONFIG_PROGESTERTONE_BLE_NAME, CONFIG_PROGESTERTONE_BLE_SHORT_NAME, on_ble_midi, NULL));
     ESP_ERROR_CHECK(panel_start());
 }

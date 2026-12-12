@@ -23,8 +23,9 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   the BLE connection every 5 ms (BLE drop = all notes off). NimBLE pinned to core 0. FreeRTOS at 1000 Hz.
 - Settings in `idf.py menuconfig` under "Progestertone" (`CONFIG_PROGESTERTONE_*`). Pins (defaults, all on the dev board's
   left row): knobs GPIO4/5/6 (ADC1), I2S BCK 15 / DIN 16 / LCK 17, MIDI in 18, BOOT = pairing, LED 48.
-- BLE name "SynthNES": 8 chars max, as it shares the advertisement with the 128-bit UUID. "Progestertone" would need
-  the name moved to the scan response.
+- BLE names (user's choice): short name "PRGSTRT1" in the advertisement (flags 3 + 128-bit UUID 18 + name 10 = all
+  31 bytes, so 8 chars max, marked as shortened), full name "Progestertone" in the scan response (29 chars max) and as
+  the GAP device name. `ble_midi_init(name, short_name, ...)`; same string twice = complete name, no scan response.
 - Builds with no warnings; not run on hardware.
 
 ## Decisions

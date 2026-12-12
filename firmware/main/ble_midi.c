@@ -54,6 +54,9 @@ static struct ble_npl_event s_forget_ev;
 static struct ble_npl_callout s_window_timer;
 static struct ble_npl_callout s_auth_timer;
 
+/* Set before the stack starts. */
+static char s_short_name[9]; /* in the advertisement: 8 characters fill it */
+
 /* NimBLE host task only. */
 static ble_midi_dec_t s_dec;
 static ble_midi_rx_cb_t s_rx;
@@ -339,22 +342,36 @@ static int gap_event(struct ble_gap_event *event, void *arg)
 
 static void advertise(void)
 {
-    /* Flags (3 bytes) + the 128-bit service UUID (18) + the name: the UUID
-     * must be in the advertisement itself, since MIDI apps scan for it. */
+    /* Flags (3 bytes) + the 128-bit service UUID (18) + the short name (up
+     * to 10): the UUID must be in the advertisement itself, since MIDI apps
+     * scan for it. The full name goes in the scan response, which scanners
+     * ask for and show in place of the short one. */
     struct ble_hs_adv_fields fields = {0};
     const char *name = ble_svc_gap_device_name();
+    bool shortened = strcmp(s_short_name, name) != 0;
     fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
     fields.uuids128 = &s_svc_uuid;
     fields.num_uuids128 = 1;
     fields.uuids128_is_complete = 1;
-    fields.name = (const uint8_t *)name;
-    fields.name_len = (uint8_t)strlen(name);
-    fields.name_is_complete = 1;
+    fields.name = (const uint8_t *)s_short_name;
+    fields.name_len = (uint8_t)strlen(s_short_name);
+    fields.name_is_complete = !shortened;
 
     int rc = ble_gap_adv_set_fields(&fields);
     if (rc != 0) {
-        ESP_LOGE(TAG, "advertising data rejected: %d (name too long?)", rc);
+        ESP_LOGE(TAG, "advertising data rejected: %d (short name over 8 characters?)", rc);
         return;
+    }
+    if (shortened) {
+        struct ble_hs_adv_fields rsp = {0};
+        rsp.name = (const uint8_t *)name;
+        rsp.name_len = (uint8_t)strlen(name);
+        rsp.name_is_complete = 1;
+        rc = ble_gap_adv_rsp_set_fields(&rsp);
+        if (rc != 0) {
+            /* Carry on: scanners show the short name instead. */
+            ESP_LOGE(TAG, "scan response rejected: %d (name over 29 characters?)", rc);
+        }
     }
     struct ble_gap_adv_params params = {
         .conn_mode = BLE_GAP_CONN_MODE_UND,
@@ -371,7 +388,7 @@ static void on_sync(void)
     ESP_ERROR_CHECK(ble_hs_util_ensure_addr(0) == 0 ? ESP_OK : ESP_FAIL);
     ESP_ERROR_CHECK(ble_hs_id_infer_auto(0, &s_own_addr_type) == 0 ? ESP_OK : ESP_FAIL);
     update_security();
-    ESP_LOGI(TAG, "advertising as \"%s\"; %s", ble_svc_gap_device_name(),
+    ESP_LOGI(TAG, "advertising as \"%s\" (\"%s\" in short); %s", ble_svc_gap_device_name(), s_short_name,
              s_has_bonds ? "paired devices only (press the pairing button to add one)"
                          : "nothing paired yet, so any device can connect");
     advertise();
@@ -389,8 +406,13 @@ static void host_task(void *arg)
     nimble_port_freertos_deinit();
 }
 
-esp_err_t ble_midi_init(const char *name, ble_midi_rx_cb_t rx, void *rx_arg)
+esp_err_t ble_midi_init(const char *name, const char *short_name, ble_midi_rx_cb_t rx, void *rx_arg)
 {
+    if (strlen(short_name) >= sizeof(s_short_name)) {
+        ESP_LOGE(TAG, "short name \"%s\" is over 8 characters", short_name);
+        return ESP_ERR_INVALID_ARG;
+    }
+    strcpy(s_short_name, short_name);
     ble_midi_enc_init(&s_enc, emit, NULL);
     ble_midi_dec_init(&s_dec, dec_out, NULL);
     s_rx = rx;

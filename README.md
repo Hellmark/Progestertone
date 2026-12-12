@@ -46,7 +46,7 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). The BLE MIDI, the TRS MIDI input an
 |---|---|
 | NES sound engine to the PCM5102A over I2S | Written, builds. Renders the same samples as The_SynthNES on a PC. |
 | TRS MIDI in (H11L1) | Written, builds |
-| BLE MIDI in, advertised as "SynthNES" | Written, builds |
+| BLE MIDI in, advertised as "Progestertone" | Written, builds |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
 | USB MIDI and USB sound input, or USB host, with a switch | Not started |
 
@@ -82,7 +82,8 @@ PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on L
 | MIDI channel 1 plays both pulses (duo mode) | On |
 | DAC and MIDI-in pins | As in the table above |
 | Read the three knobs | Off: turn it on only when the pots are fitted, as loose pins read noise |
-| BLE MIDI name | SynthNES (8 characters at most, so the full name doesn't fit) |
+| BLE MIDI name | Progestertone (29 characters at most) |
+| BLE MIDI short name | PRGSTRT1 (8 characters at most): the one in the advertisement itself, for scanners that don't ask for the full name |
 | Pairing button GPIO | None: BOOT only |
 | Status LED GPIO | 48 |
 | Log how busy the sound engine keeps core 1 | Off |

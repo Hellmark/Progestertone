@@ -62,11 +62,19 @@ menu "Progestertone"
 
     config PROGESTERTONE_BLE_NAME
         string "BLE MIDI name"
-        default "SynthNES"
+        default "Progestertone"
         help
-            The name computers and phones see. Keep it to 8 characters or
-            fewer: it shares the 31-byte advertisement with the MIDI service
-            UUID.
+            The name computers and phones show: sent in the scan response,
+            and the device name once connected. 29 characters at most.
+
+    config PROGESTERTONE_BLE_SHORT_NAME
+        string "BLE MIDI short name"
+        default "PRGSTRT1"
+        help
+            The name in the advertisement itself, beside the MIDI service
+            UUID: 8 characters at most, as that fills its 31 bytes. Shown by
+            the odd scanner that doesn't ask for the scan response. Make it
+            the same as the full name if that is 8 characters or fewer.
 
     config PROGESTERTONE_PAIR_GPIO
         int "Pairing button GPIO (-1 = BOOT only)"
