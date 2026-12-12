@@ -9,7 +9,7 @@ Both the original ESP32 and the S3 are fast enough. Each has two 240 MHz cores w
 | | ESP32 (original) | ESP32-S3 |
 |---|---|---|
 | USB MIDI and USB sound input to a computer | No: its USB port is only a serial adapter chip | Yes, native USB |
-| Keyboard straight into the synth over USB (host) | No | Yes, as in HRT |
+| Keyboard straight into the synth over USB (host) | No | Yes |
 | Bluetooth headphones | Yes | No: it has Bluetooth LE only, and headphones need Classic Bluetooth (A2DP) |
 | BLE MIDI | Yes | Yes |
 
@@ -29,7 +29,7 @@ USB matters more for a synth than Bluetooth headphones, so the S3 it is.
 
 ## Dev board
 
-The ESP32-S3-WROOM-1 N16R8 dev board with two USB-C ports, the one HRT uses:
+The ESP32-S3-WROOM-1 N16R8 dev board with two USB-C ports:
 
 | Port | What it is | Use here |
 |---|---|---|
@@ -40,7 +40,7 @@ The S3 has one native USB port, so the synth is either a USB device to a compute
 
 ## Firmware
 
-ESP-IDF (v6.1), in [`firmware/`](firmware/). The BLE MIDI, the TRS MIDI input and the MIDI parsing come from HRT, which already runs them on this dev board. The sound engine is The_SynthNES's, copied unchanged into `firmware/main/nes_synth.cpp`, so the two synths sound the same.
+ESP-IDF (v6.1), in [`firmware/`](firmware/). The BLE MIDI, the TRS MIDI input and the MIDI parsing come from [HRT](https://github.com/Hellmark/HRT), which already runs them on this dev board. The sound engine is [The_SynthNES](https://github.com/Hellmark/The_SynthNES)'s, copied unchanged into `firmware/main/nes_synth.cpp`, so the two synths sound the same.
 
 | Part | State |
 |---|---|
@@ -95,7 +95,7 @@ PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on L
 
 ### BLE pairing
 
-This works as on HRT. The first device to connect pairs. After that, only paired devices get in, unless BOOT is pressed: that opens pairing to a new device for 60 s. The LED shows the state:
+The first device to connect pairs. After that, only paired devices get in, unless BOOT is pressed: that opens pairing to a new device for 60 s. The LED shows the state:
 
 | LED | Meaning |
 |---|---|
