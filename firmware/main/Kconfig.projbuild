@@ -33,6 +33,40 @@ menu "Progestertone"
             GPIO that reads the H11L1 opto's output (pin 4, pulled up to 3.3V
             through 1k). -1 leaves MIDI in off.
 
+    config PROGESTERTONE_USB_SWITCH_GPIO
+        int "USB mode switch GPIO (-1 = none)"
+        range -1 48
+        default 8
+        help
+            A switch from this GPIO to GND chooses what the native USB port
+            (the right USB-C) is; the internal pull-up is used.
+              Open: a USB device for a computer: USB MIDI in, and the synth
+                    as a USB sound input for recording.
+              Closed: a USB host for a MIDI keyboard.
+            The synth reads it when it starts, and restarts in the other
+            mode when it is flipped. With no switch fitted the pin reads
+            open, so the port is a device. -1: no switch; the setting below
+            decides.
+
+    choice PROGESTERTONE_USB_FIXED_MODE
+        prompt "USB mode with no switch"
+        depends on PROGESTERTONE_USB_SWITCH_GPIO = -1
+        default PROGESTERTONE_USB_FIXED_DEVICE
+
+        config PROGESTERTONE_USB_FIXED_DEVICE
+            bool "Device for a computer (USB MIDI and sound input)"
+
+        config PROGESTERTONE_USB_FIXED_HOST
+            bool "Host for a MIDI keyboard"
+    endchoice
+
+    config PROGESTERTONE_USB_NAME
+        string "USB device name"
+        default "Progestertone"
+        help
+            What a computer calls the synth, its MIDI port and its sound
+            input when the port is a USB device.
+
     config PROGESTERTONE_KNOBS
         bool "Read the three knobs"
         default n

@@ -16,3 +16,10 @@ CONFIG_BT_NIMBLE_MAX_BONDS=8
 CONFIG_BT_NIMBLE_MAX_CCCDS=16
 # NimBLE's host task stays off core 1, which belongs to the audio.
 CONFIG_BT_NIMBLE_PINNED_TO_CORE_0=y
+# The native USB port is the synth's USB device or host, so the console stays on UART0 (the left USB-C) only.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+# USB device mode: TinyUSB's MIDI class (the sound input is the synth's own class driver).
+CONFIG_TINYUSB_MIDI_COUNT=1
+# USB host mode: keyboards with a built-in hub (keys + pads as separate devices) need this.
+CONFIG_USB_HOST_HUBS_SUPPORTED=y

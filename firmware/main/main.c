@@ -2,16 +2,24 @@
  *
  *   TRS jack (H11L1) --\
  *   BLE MIDI ----------+--> queue --> MIDI task (core 0) --> nes_synth --> audio task (core 1) --> I2S --> PCM5102A
- *   knobs -------------/                (reads the knobs too)
+ *   USB MIDI ----------/    (it also reads the knobs                                 \
+ *   (computer or keyboard)   and the USB switch)                                      +--> USB sound input
  *
  * Each MIDI source only puts its messages on the queue, so the synth's
  * settings have one writer: the MIDI task. The audio task has core 1 to
- * itself. */
+ * itself.
+ *
+ * The native USB port is one or the other, chosen by a switch when the
+ * synth starts: a device for a computer (USB MIDI in and a sound input),
+ * or a host for a MIDI keyboard. Flipping the switch restarts the synth in
+ * the other mode. */
 #include <stdbool.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "driver/gpio.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 #include "audio_out.h"
@@ -20,11 +28,14 @@
 #include "nes_synth.h"
 #include "panel.h"
 #include "trs_midi_in.h"
+#include "usb_device.h"
+#include "usb_midi_host.h"
 
 #define MIDI_QUEUE_LEN     256
 #define MIDI_TASK_PRIORITY 7
 #define MIDI_TASK_CORE     0
-#define POLL_MS            5 /* knobs and the BLE connection */
+#define POLL_MS            5 /* knobs, the switch, the BLE and USB connections */
+#define SWITCH_SETTLE_POLLS 20 /* the USB switch must sit in its new place 100 ms */
 
 #ifndef CONFIG_PROGESTERTONE_DUO_MODE
 #define CONFIG_PROGESTERTONE_DUO_MODE 0
@@ -40,6 +51,7 @@ typedef struct {
 
 static QueueHandle_t s_queue;
 static volatile uint32_t s_dropped;
+static bool s_usb_host; /* the native port is a host for a keyboard, not a device */
 
 static void enqueue(synth_src_t src, const uint8_t *bytes, int len)
 {
@@ -64,10 +76,78 @@ static void on_ble_midi(const uint8_t *bytes, int len, void *arg)
     enqueue(SYNTH_SRC_BLE, bytes, len);
 }
 
+static void on_usb_device_midi(const uint8_t *bytes, int len, void *arg)
+{
+    (void)arg;
+    enqueue(SYNTH_SRC_USB, bytes, len);
+}
+
+static void on_usb_host_midi(uint8_t cable, const uint8_t *bytes, int len, void *arg)
+{
+    (void)cable;
+    (void)arg;
+    enqueue(SYNTH_SRC_USB, bytes, len);
+}
+
+/* ---- the USB mode switch ---- */
+
+#if CONFIG_PROGESTERTONE_USB_SWITCH_GPIO >= 0
+/* Closed (to GND) = host. */
+static bool switch_says_host(void)
+{
+    return gpio_get_level(CONFIG_PROGESTERTONE_USB_SWITCH_GPIO) == 0;
+}
+#endif
+
+static bool usb_mode_at_start(void)
+{
+#if CONFIG_PROGESTERTONE_USB_SWITCH_GPIO >= 0
+    const gpio_config_t cfg = {
+        .pin_bit_mask = 1ULL << CONFIG_PROGESTERTONE_USB_SWITCH_GPIO,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+    };
+    ESP_ERROR_CHECK(gpio_config(&cfg));
+    vTaskDelay(pdMS_TO_TICKS(5)); /* let the pull-up charge the wire */
+    return switch_says_host();
+#elif CONFIG_PROGESTERTONE_USB_FIXED_HOST
+    return true;
+#else
+    return false;
+#endif
+}
+
+/* Restarts in the other mode once the switch has settled there. */
+static void usb_switch_poll(void)
+{
+#if CONFIG_PROGESTERTONE_USB_SWITCH_GPIO >= 0
+    static int moved;
+    if (switch_says_host() == s_usb_host) {
+        moved = 0;
+        return;
+    }
+    if (++moved < SWITCH_SETTLE_POLLS) {
+        return;
+    }
+    ESP_LOGI(TAG, "USB switch flipped: restarting as a USB %s", s_usb_host ? "device" : "host");
+    synth_all_notes_off();
+    vTaskDelay(pdMS_TO_TICKS(20)); /* so the DAC stops on silence, not mid-note */
+    esp_restart();
+#endif
+}
+
+/* Whether the USB side has something attached: a computer that is awake,
+ * or at least one keyboard. */
+static int usb_attached(void)
+{
+    return s_usb_host ? usb_midi_host_devices() : (usb_device_connected() ? 1 : 0);
+}
+
 static void midi_task(void *arg)
 {
     (void)arg;
     bool ble_was_connected = false;
+    int usb_was_attached = 0;
     uint32_t dropped_reported = 0;
     TickType_t last_poll = xTaskGetTickCount();
     midi_msg_t m;
@@ -90,6 +170,16 @@ static void midi_task(void *arg)
         }
         ble_was_connected = ble_connected;
 
+        /* Same for USB: the computer went away or to sleep, or a keyboard
+         * was unplugged. */
+        int usb_now = usb_attached();
+        if (usb_now < usb_was_attached) {
+            synth_midi_reset(SYNTH_SRC_USB);
+            synth_all_notes_off();
+        }
+        usb_was_attached = usb_now;
+        usb_switch_poll();
+
         if (s_dropped != dropped_reported) {
             dropped_reported = s_dropped;
             ESP_LOGW(TAG, "MIDI queue full: %lu message(s) dropped so far", (unsigned long)dropped_reported);
@@ -110,6 +200,7 @@ static void nvs_init(void)
 void app_main(void)
 {
     nvs_init(); /* BLE bonds live here */
+    s_usb_host = usb_mode_at_start();
     s_queue = xQueueCreate(MIDI_QUEUE_LEN, sizeof(midi_msg_t));
     ESP_ERROR_CHECK(s_queue ? ESP_OK : ESP_ERR_NO_MEM);
 
@@ -130,6 +221,11 @@ void app_main(void)
         ESP_LOGI(TAG, "TRS MIDI in: GPIO%d", CONFIG_PROGESTERTONE_MIDI_RX_GPIO);
     } else {
         ESP_LOGI(TAG, "TRS MIDI in: off");
+    }
+    if (s_usb_host) {
+        ESP_ERROR_CHECK(usb_midi_host_start(on_usb_host_midi, NULL));
+    } else {
+        ESP_ERROR_CHECK(usb_device_start(CONFIG_PROGESTERTONE_USB_NAME, on_usb_device_midi, NULL));
     }
     ESP_ERROR_CHECK(ble_midi_init(CONFIG_PROGESTERTONE_BLE_NAME, CONFIG_PROGESTERTONE_BLE_SHORT_NAME, on_ble_midi, NULL));
     ESP_ERROR_CHECK(panel_start());

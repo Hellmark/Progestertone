@@ -1,3 +1,7 @@
 dependencies:
   espressif/led_strip:
     version: "^3.0.0"
+  espressif/usb:
+    version: "^1.0.0"
+  espressif/esp_tinyusb:
+    version: "^3.0.0"

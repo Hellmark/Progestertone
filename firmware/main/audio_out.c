@@ -8,6 +8,7 @@
 #include "esp_log.h"
 #include "sdkconfig.h"
 #include "nes_synth.h"
+#include "usb_device.h"
 
 /* Frames made per pass. With 4 DMA buffers of the same size, sound leaves
  * the DAC about 5 ms after it is made. */
@@ -39,6 +40,7 @@ static void audio_task(void *arg)
             int32_t s = synth_render();
             buf[2 * i] = s;
             buf[2 * i + 1] = s;
+            usb_audio_push(s); /* the USB sound input gets the same samples */
         }
 #if CONFIG_PROGESTERTONE_LOG_LOAD
         uint32_t used = esp_cpu_get_cycle_count() - start;
