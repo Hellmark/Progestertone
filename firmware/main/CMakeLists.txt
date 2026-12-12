@@ -1,0 +1,3 @@
+idf_component_register(SRCS "main.c" "nes_synth.cpp" "audio_out.c" "trs_midi_in.c" "knobs.c" "ble_midi.c" "panel.c"
+                       INCLUDE_DIRS "."
+                       REQUIRES midi_core esp_driver_i2s esp_driver_uart esp_driver_gpio esp_adc bt nvs_flash esp_timer)

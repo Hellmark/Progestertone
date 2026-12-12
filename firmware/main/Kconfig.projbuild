@@ -1,0 +1,104 @@
+menu "Progestertone"
+
+    config PROGESTERTONE_DUO_MODE
+        bool "MIDI channel 1 plays both pulses"
+        default y
+        help
+            On: channel 1 plays two notes at once, one on each pulse.
+            Off: channel 1 is Pulse 1 and channel 2 is Pulse 2.
+            The triangle is channel 3 and the noise channel 4 either way.
+
+    config PROGESTERTONE_I2S_BCK_GPIO
+        int "DAC: BCK GPIO"
+        range 0 48
+        default 15
+        help
+            On N16R8 boards GPIO35-37 belong to the PSRAM; don't use them.
+
+    config PROGESTERTONE_I2S_DIN_GPIO
+        int "DAC: DIN GPIO"
+        range 0 48
+        default 16
+
+    config PROGESTERTONE_I2S_LCK_GPIO
+        int "DAC: LCK GPIO"
+        range 0 48
+        default 17
+
+    config PROGESTERTONE_MIDI_RX_GPIO
+        int "TRS MIDI in: RX GPIO (-1 = off)"
+        range -1 48
+        default 18
+        help
+            GPIO that reads the H11L1 opto's output (pin 4, pulled up to 3.3V
+            through 1k). -1 leaves MIDI in off.
+
+    config PROGESTERTONE_KNOBS
+        bool "Read the three knobs"
+        default n
+        help
+            Pots for duty, decay and vibrato rate, for keyboards without
+            knobs of their own. Leave off when the pots aren't fitted: the
+            unconnected pins would read noise. With it on, a knob takes over
+            from MIDI CC once it is turned.
+
+    config PROGESTERTONE_KNOB_DUTY_GPIO
+        int "Duty knob GPIO (ADC1: GPIO1-10)"
+        depends on PROGESTERTONE_KNOBS
+        range 1 10
+        default 4
+
+    config PROGESTERTONE_KNOB_DECAY_GPIO
+        int "Decay knob GPIO (ADC1: GPIO1-10)"
+        depends on PROGESTERTONE_KNOBS
+        range 1 10
+        default 5
+
+    config PROGESTERTONE_KNOB_VIBRATO_GPIO
+        int "Vibrato rate knob GPIO (ADC1: GPIO1-10)"
+        depends on PROGESTERTONE_KNOBS
+        range 1 10
+        default 6
+
+    config PROGESTERTONE_BLE_NAME
+        string "BLE MIDI name"
+        default "SynthNES"
+        help
+            The name computers and phones see. Keep it to 8 characters or
+            fewer: it shares the 31-byte advertisement with the MIDI service
+            UUID.
+
+    config PROGESTERTONE_PAIR_GPIO
+        int "Pairing button GPIO (-1 = BOOT only)"
+        range -1 48
+        default -1
+        help
+            A push button from this GPIO to GND (the internal pull-up is
+            used). Press it to let a new device pair; hold it 5 s to forget
+            every paired device. BOOT also opens pairing, but can't forget.
+
+    config PROGESTERTONE_PAIR_SECONDS
+        int "Pairing window, seconds"
+        range 10 600
+        default 60
+        help
+            How long the synth takes new devices after a pairing button is
+            pressed.
+
+    config PROGESTERTONE_LED_GPIO
+        int "Status LED (WS2812) GPIO (-1 = none)"
+        range -1 48
+        default 48
+        help
+            The board's RGB LED. GPIO48 on most ESP32-S3 DevKitC-1 boards and
+            clones; GPIO38 on the DevKitC-1 v1.1. Some clones need an "RGB"
+            solder jumper bridged.
+
+    config PROGESTERTONE_LOG_LOAD
+        bool "Log how busy the sound engine keeps core 1"
+        default n
+        help
+            Every 2 s, print the share of core 1 that making sound takes,
+            on average and for the worst block.
+
+endmenu
