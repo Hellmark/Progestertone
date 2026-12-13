@@ -88,4 +88,4 @@ Leads: female-to-female Dupont, about 20 cm. That's one 5-wire lead per encoder,
 
 The board has been edited by hand in KiCad since: the name and the progesterone molecule are milled out of the top plane. `build.sh` writes the board again from scratch and would undo that, so the KiCad board is the design now. After changing it, export the milling files from KiCad (File → Fabrication Outputs → Gerbers, then Drill Files, with the F.Cu, B.Cu and Edge.Cuts layers, into `gerber/`).
 
-The molecule is a set of rule areas named "Logo" on F.Cu that keep the plane's copper out, so its shape is milled away like the knockout text beside it.
+The molecule is a set of rule areas named "Logo" on F.Cu that keep the plane's copper out, so its shape is milled away like the knockout text beside it. It comes from `progesterone-bold.svg`, drawn at five times the board size: its lines are 2 mm there, 0.4 mm here, one pass of the cutter. Copper the plane keeps between two milled lines must be at least 0.5 mm (2.5 mm in the drawing), or it is dropped and the lines merge.
