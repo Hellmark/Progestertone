@@ -162,7 +162,9 @@ Power needs care. As a host, the synth must put 5 V on the port for the keyboard
 
 [`tools/engine_check/check.sh`](tools/engine_check/check.sh) builds The_SynthNES's PC simulator and this engine, plays both the same MIDI and checks that the samples are identical. Run it after changing either copy of the engine. It looks for The_SynthNES in the folder next to this one; set `SYNTHNES` to its path if it is elsewhere.
 
-[`tools/gb_check/check.sh`](tools/gb_check/check.sh) checks the Game Boy engine and the layer that runs both chips: pitch, wave shapes, panning, sweep, noise, decay, the channel CCs, and that the NES engine comes through that layer unchanged. Give it a file name (`check.sh tune.wav`) and it also writes a short tune on both chips to listen to.
+[`tools/gb_check/check.sh`](tools/gb_check/check.sh) checks the Game Boy engine and the layer that runs both chips: pitch, wave shapes, panning, sweep, noise, decay, the channel CCs, and that the NES engine comes through that layer unchanged. Give it a file name (`check.sh tune.wav`) and it also writes a short tune on both chips to listen to; a second name (`check.sh tune.wav tune.mid`) also saves the MIDI the tune was played from. `check.sh play song.mid song.wav` plays any MIDI file through both chips into a WAV, without the checks.
+
+That tune is in [`examples/`](examples/): [`chip-demo.mid`](examples/chip-demo.mid) to play into the synth, from a DAW or a phone, and [`chip-demo.flac`](examples/chip-demo.flac) to hear what it should sound like. The MIDI file sets the NES engine to channel 1 and the Game Boy engine to channel 5 when it starts, then plays the Game Boy lead on channel 5, the wave bass on 7 and the noise hats on 8, with the NES triangle (channel 3) and pulse (channel 1) joining halfway.
 
 ## Still to decide
 
