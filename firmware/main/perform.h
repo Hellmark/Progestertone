@@ -95,6 +95,31 @@ void perform_channels(uint8_t *nes_channel, uint8_t *gb_channel);
 /* The kit's MIDI channel (1-16, 0 = no kit), as last set. */
 uint8_t perform_kit_channel(void);
 
+/* A channel's settings as the player last set them, for a display. A CC
+ * the player hasn't set shows where the engine on the channel starts. */
+typedef struct {
+    uint8_t program;    /* the last Program Change: 0-8 instrument, 16-31 preset, others none */
+    uint8_t instrument; /* 0-8 */
+    int8_t preset;      /* where CC112 saves: 0-15 (program 16-31), -1 none yet */
+    uint8_t arp, rate, octaves, chord; /* arp, rate and chord as steps from 0; octaves 1-4 */
+    uint8_t cc1, cc7, cc10, cc70, cc75, cc76, cc78;
+} perform_chan_view_t;
+
+typedef struct {
+    perform_chan_view_t ch[16];
+    uint16_t presets_set;  /* a bit per preset that holds something */
+    uint16_t bpm;          /* the tempo, from MIDI clock when it comes */
+    bool external_clock;
+    uint8_t scale, root;   /* steps from 0 */
+    uint8_t kit_channel;   /* 1-16, 0 = no kit */
+    uint8_t kit_program;   /* 0-3 */
+    uint8_t kit_volume;
+    uint8_t nes_channel, gb_channel; /* 1-13, 0 = off */
+} perform_view_t;
+
+/* Any task: a copy of the settings as the audio side last left them. */
+void perform_view(perform_view_t *out);
+
 /* Names, for a display; NULL past the last. */
 const char *perform_instrument_name(int program);
 const char *perform_drum_name(int key);       /* on the kit's channel: a drum or an effect */

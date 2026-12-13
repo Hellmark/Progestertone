@@ -14,6 +14,7 @@
  * arriving from a real port. */
 #include "perform.h"
 
+#include <atomic>
 #include <math.h>
 #include <string.h>
 
@@ -133,6 +134,7 @@ struct Chan {
   uint8_t nKeys;
   bool pedal;
   uint8_t arpMode, rate, octaves, chord, program;
+  uint8_t chosen;          // the last Program Change, for a display
   // the player's own settings for what instruments take over; user70/75 -1 = never set (the engines' own)
   uint8_t user7;
   int16_t user1, user10, user70, user75, user76, user78;
@@ -995,6 +997,7 @@ static void recallPreset(int ch, const uint8_t *p) {
 
 static void programChange(int ch, uint8_t program) {
   Chan &c = chans[ch];
+  c.chosen = program;
   if (program >= PERFORM_PRESET_FIRST && program < PERFORM_PRESET_FIRST + PERFORM_PRESETS) {
     c.presetSlot = (int8_t)(program - PERFORM_PRESET_FIRST);
     if (presetValid(presets[c.presetSlot])) recallPreset(ch, presets[c.presetSlot]);
@@ -1178,8 +1181,64 @@ static void findDue() {
   due = d;
 }
 
+// ================================================================== view
+// The settings for a display in another task: copied after each message,
+// with a sequence count, odd while it is being written.
+static perform_view_t view;
+static std::atomic<uint32_t> viewSeq{0};
+
+static uint8_t viewCC(int ch, uint8_t num, int16_t user) {
+  return user >= 0 ? (uint8_t)user : chips_default_value((uint8_t)ch, num);
+}
+
+static void publish() {
+  uint32_t s = viewSeq.load(std::memory_order_relaxed);
+  viewSeq.store(s + 1, std::memory_order_relaxed);
+  std::atomic_thread_fence(std::memory_order_release);
+  for (int ch = 0; ch < CHANNELS; ch++) {
+    const Chan &c = chans[ch];
+    perform_chan_view_t &v = view.ch[ch];
+    v.program = c.chosen;
+    v.instrument = c.program;
+    v.preset = c.presetSlot;
+    v.arp = c.arpMode;
+    v.rate = c.rate;
+    v.octaves = c.octaves;
+    v.chord = c.chord;
+    v.cc1 = viewCC(ch, 1, c.user1);
+    v.cc7 = c.user7;
+    v.cc10 = viewCC(ch, 10, c.user10);
+    v.cc70 = viewCC(ch, 70, c.user70);
+    v.cc75 = viewCC(ch, 75, c.user75);
+    v.cc76 = viewCC(ch, 76, c.user76);
+    v.cc78 = viewCC(ch, 78, c.user78);
+  }
+  view.presets_set = 0;
+  for (int i = 0; i < PERFORM_PRESETS; i++)
+    if (presetValid(presets[i])) view.presets_set |= (uint16_t)(1u << i);
+  view.bpm = (uint16_t)lrint(SR * 60.0 / (samplesPerClock * PPQN));
+  view.external_clock = externalClock();
+  view.scale = scaleSel;
+  view.root = root;
+  view.kit_channel = (uint8_t)(kitCh + 1);
+  view.kit_program = kitProgram;
+  view.kit_volume = kitVolume;
+  chips_channels(&view.nes_channel, &view.gb_channel);
+  viewSeq.store(s + 2, std::memory_order_release);
+}
+
+void perform_view(perform_view_t *out) {
+  for (;;) {
+    uint32_t s = viewSeq.load(std::memory_order_acquire);
+    if (s & 1) continue;
+    memcpy(out, &view, sizeof view);
+    std::atomic_thread_fence(std::memory_order_acquire);
+    if (viewSeq.load(std::memory_order_relaxed) == s) return;
+  }
+}
+
 void perform_render(int32_t *left, int32_t *right) {
-  bool changed = false;
+  bool changed = false, heard = false;
   while (qTail != qHead) {
     __sync_synchronize();
     Msg m = queue[qTail % QLEN];
@@ -1191,8 +1250,9 @@ void perform_render(int32_t *left, int32_t *right) {
       case Q_KNOB: knob(m.src, m.value); break;
       case Q_ALL_OFF: allNotesOff(); break;
     }
-    changed = true;
+    changed = heard = true;
   }
+  if (heard) publish();
   if (now >= due) { timers(); changed = true; }
   if (changed) findDue();
   chips_render(left, right);
@@ -1271,4 +1331,5 @@ void perform_init(bool duo_mode, uint8_t nes_channel, uint8_t gb_channel, uint8_
   memset(presets, 0, sizeof presets);
   oHead = 0;
   oTail = 0;
+  publish();
 }

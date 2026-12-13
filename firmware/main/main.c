@@ -36,6 +36,7 @@
 #include "knobs.h"
 #include "perform.h"
 #include "panel.h"
+#include "panel_board.h"
 #include "trs_midi_in.h"
 #include "usb_device.h"
 #include "usb_midi_host.h"
@@ -104,6 +105,16 @@ static void on_usb_host_midi(int slot, uint8_t cable, const uint8_t *bytes, int 
     (void)arg;
     enqueue(SYNTH_SRC_USB, CONTROLS_PORT_HOST + slot, cable, bytes, len);
 }
+
+/* The panel board's menu: straight to the synth, past knob learn. */
+#define PANEL_PORT 0xFF
+
+#if CONFIG_PROGESTERTONE_PANEL
+static void on_panel_midi(const uint8_t *bytes, int len)
+{
+    enqueue(SYNTH_SRC_SELF, PANEL_PORT, 0, bytes, len);
+}
+#endif
 
 /* perform's queue is read every sample, so a full one has room again
  * within a millisecond. */
@@ -393,7 +404,11 @@ static void midi_task(void *arg)
     midi_msg_t m;
     for (;;) {
         if (xQueueReceive(s_queue, &m, pdMS_TO_TICKS(POLL_MS)) == pdTRUE) {
-            controls_midi(m.port, m.cable, (synth_src_t)m.src, m.bytes, m.len);
+            if (m.port == PANEL_PORT) {
+                to_synth((synth_src_t)m.src, m.bytes, m.len);
+            } else {
+                controls_midi(m.port, m.cable, (synth_src_t)m.src, m.bytes, m.len);
+            }
         }
         if (xTaskGetTickCount() - last_poll < pdMS_TO_TICKS(POLL_MS)) {
             continue;
@@ -429,6 +444,43 @@ static void midi_task(void *arg)
         }
     }
 }
+
+#if CONFIG_PROGESTERTONE_PANEL
+static void panel_board_start_from_config(void)
+{
+    panel_board_config_t cfg = {
+        .sda_gpio = CONFIG_PROGESTERTONE_PANEL_SDA_GPIO,
+        .scl_gpio = CONFIG_PROGESTERTONE_PANEL_SCL_GPIO,
+        .i2c_address = CONFIG_PROGESTERTONE_PANEL_I2C_ADDRESS,
+        .encoders = CONFIG_PROGESTERTONE_PANEL_ENCODERS,
+        .a_gpio = {CONFIG_PROGESTERTONE_PANEL_ENC1_A_GPIO},
+        .b_gpio = {CONFIG_PROGESTERTONE_PANEL_ENC1_B_GPIO},
+        .push_gpio = {CONFIG_PROGESTERTONE_PANEL_ENC1_PUSH_GPIO},
+        .counts_per_detent = CONFIG_PROGESTERTONE_PANEL_COUNTS_PER_DETENT,
+        .duo_mode = CONFIG_PROGESTERTONE_DUO_MODE,
+        .send = on_panel_midi,
+    };
+#if CONFIG_PROGESTERTONE_PANEL_ENCODERS >= 2
+    cfg.a_gpio[1] = CONFIG_PROGESTERTONE_PANEL_ENC2_A_GPIO;
+    cfg.b_gpio[1] = CONFIG_PROGESTERTONE_PANEL_ENC2_B_GPIO;
+    cfg.push_gpio[1] = CONFIG_PROGESTERTONE_PANEL_ENC2_PUSH_GPIO;
+#endif
+#if CONFIG_PROGESTERTONE_PANEL_ENCODERS >= 3
+    cfg.a_gpio[2] = CONFIG_PROGESTERTONE_PANEL_ENC3_A_GPIO;
+    cfg.b_gpio[2] = CONFIG_PROGESTERTONE_PANEL_ENC3_B_GPIO;
+    cfg.push_gpio[2] = CONFIG_PROGESTERTONE_PANEL_ENC3_PUSH_GPIO;
+#endif
+#if CONFIG_PROGESTERTONE_PANEL_ENCODERS >= 4
+    cfg.a_gpio[3] = CONFIG_PROGESTERTONE_PANEL_ENC4_A_GPIO;
+    cfg.b_gpio[3] = CONFIG_PROGESTERTONE_PANEL_ENC4_B_GPIO;
+    cfg.push_gpio[3] = CONFIG_PROGESTERTONE_PANEL_ENC4_PUSH_GPIO;
+#endif
+    esp_err_t err = panel_board_start(&cfg);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "panel board: %s", esp_err_to_name(err));
+    }
+}
+#endif
 
 static void nvs_init(void)
 {
@@ -478,4 +530,7 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(ble_midi_init(CONFIG_PROGESTERTONE_BLE_NAME, CONFIG_PROGESTERTONE_BLE_SHORT_NAME, on_ble_midi, NULL));
     ESP_ERROR_CHECK(panel_start());
+#if CONFIG_PROGESTERTONE_PANEL
+    panel_board_start_from_config();
+#endif
 }

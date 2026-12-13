@@ -88,6 +88,12 @@ void chips_default_cc(synth_src_t src, uint8_t channel, uint8_t cc) {
   }
 }
 
+uint8_t chips_default_value(uint8_t channel, uint8_t cc) {
+  if (nesBase != NONE && channel >= nesBase && channel <= nesBase + 3) return nesDefault(cc);
+  if (gbBase != NONE && channel >= gbBase && channel <= gbBase + 3) return gbDefault(cc, (uint8_t)(channel - gbBase));
+  return 0;
+}
+
 void chips_channels(uint8_t *nes_channel, uint8_t *gb_channel) {
   *nes_channel = valueFromBase(nesBase);
   *gb_channel = valueFromBase(gbBase);

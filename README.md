@@ -53,11 +53,12 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). How the code fits together, the des
 | TRS MIDI in (H11L1) | Written, builds |
 | BLE MIDI in, advertised as "Progestertone" | Written, builds |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
+| Panel board: a screen and four push encoders, with pages of settings | Written, builds; off by default. Checked on a PC: what each encoder sends, saving a preset, and that every value fits on the screen. |
 | USB MIDI and USB sound input, or USB host, with a switch | Written, builds |
 
 ### Pins
 
-All on the dev board's left pin row, so the board can keep them together.
+The synth's own pins are all on the dev board's left row, so the board can keep them together. The panel board's are on both rows.
 
 | GPIO | Use |
 |---|---|
@@ -70,6 +71,11 @@ All on the dev board's left pin row, so the board can keep them together.
 | 0 (BOOT) | Opens BLE pairing |
 | 48 | The board's RGB LED: BLE status |
 | 19, 20 | The native USB port's D− and D+ (fixed, and wired to the right USB-C already) |
+| 1, 2 | Panel board: the screen's SDA and SCL (marked SCK on some modules) |
+| 9, 10, 11 | Panel board: encoder 1 (top left): A (CLK), B (DT), push (SW) |
+| 12, 13, 14 | Panel board: encoder 2 (top right) |
+| 42, 41, 40 | Panel board: encoder 3 (bottom left) |
+| 39, 38, 47 | Panel board: encoder 4 (bottom right) |
 
 The DAC board's SCK goes to GND and its VIN to 5 V, as on The_SynthNES. Every pin can be changed in the settings menu.
 
@@ -95,6 +101,7 @@ PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on L
 | USB mode with no switch | Device for a computer (only shown when the switch GPIO is −1) |
 | USB device name | Progestertone: what the computer calls the synth, its MIDI port and its sound input |
 | Read the three knobs | Off: turn it on only when the pots are fitted, as loose pins read noise |
+| Panel board: screen and encoders | Off: turn it on when the board is fitted. Then: its pins, the screen's I2C address (0x3C), how many encoders (4), and steps per click (4, for the usual EC11) |
 | BLE MIDI name | Progestertone (29 characters at most) |
 | BLE MIDI short name | PRGSTRT1 (8 characters at most): the one in the advertisement itself, for scanners that don't ask for the full name |
 | Pairing button GPIO | None: BOOT only |
@@ -292,6 +299,33 @@ The key picks the setting by its place in two octaves, counted from any C whose 
 | Transport, undo, repeat, overdub, shift, tap tempo | Its DAW port | Not heard |
 | ARP, LATCH, note repeat | Nothing (they work inside the keyboard) | — |
 
+### Panel board
+
+For playing without a keyboard's knobs, or to see what is set: a 0.96" SSD1306 screen (128 × 64, I2C) and four push encoders, bare EC11s or KY-040 modules, set out as the screen's four places. The screen shows a page of four settings, each above the encoder that turns it.
+
+| Page | Top left | Top right | Bottom left | Bottom right |
+|---|---|---|---|---|
+| Play | Channel being edited | Program: instrument or preset | Volume | Kit volume |
+| Tone | Duty, or the wave's shape | Decay | Sweep (Game Boy pulses) | Pan (Game Boy) |
+| Vibrato | Depth | Rate | | |
+| Arp | Arpeggiator | Rate | Range | Chord |
+| Scale | Scale | Root | Tempo | |
+| Chips | NES engine's channels | Game Boy engine's channels | Kit channel | Which chips play the kit |
+
+| To | Do this |
+|---|---|
+| Change a setting | Turn the encoder below it. Volume, vibrato and tempo move faster when turned quickly. |
+| Go to the next page | Push any encoder |
+| Go back to Play | Hold any encoder for half a second |
+| Save a preset | On Play, choose the preset with Program, set the sound, then hold the Program encoder: the top line says "Saved to preset n" and the LED flashes green, as with CC112 |
+
+- The top line shows the page and what plays on the channel being edited, such as "Ch 5 GB pulses".
+- The screen shows the settings as they are, whatever changed them: the encoders, a keyboard's knobs, a preset, or a computer.
+- A setting that does nothing on that channel shows "-": duty on the triangle, sweep on the NES.
+- Scale, root, tempo and the chips' channels are the same on every channel.
+- The encoders are read by the S3's pulse counters, so a quick turn doesn't lose clicks. If one turns the wrong way, swap its A and B pins in the settings.
+- The screen module takes 3.3 V. Its pins run GND, VDD, SCK, SDA.
+
 ### BLE pairing
 
 The first device to connect pairs. After that, only paired devices get in, unless BOOT is pressed: that opens pairing to a new device for 60 s. The LED shows the state:
@@ -327,6 +361,8 @@ Power needs care. As a host, the synth must put 5 V on the port for the keyboard
 [`tools/gb_check/check.sh`](tools/gb_check/check.sh) checks the Game Boy engine and the layer that runs both chips: pitch, wave shapes, panning, sweep, noise, decay, the channel CCs, and that the NES engine comes through that layer unchanged. Give it a file name (`check.sh tune.wav`) and it also writes a short tune on both chips to listen to; a second name (`check.sh tune.wav tune.mid`) also saves the MIDI the tune was played from.
 
 [`tools/controls_check/check.sh`](tools/controls_check/check.sh) checks the keyboard controls: knob learn in either order, the setting each key picks, the knob ranges, a map for each keyboard found again by name, the MPK mini IV's ports and buttons, and the maps saved and loaded again.
+
+[`tools/menu_check/check.sh`](tools/menu_check/check.sh) checks the panel board's menu: what each encoder sends on each kind of channel, the pages, saving a preset, and that every value fits in its place on the screen. Give it a folder (`check.sh pages/`) and it draws each page there as a picture. The screen's font comes from the X11 "misc-fixed" fonts, which are public domain; [`tools/font/make_font.py`](tools/font/make_font.py) makes it.
 
 [`tools/perform_check/check.sh`](tools/perform_check/check.sh) checks the playing layer. First it checks the layer's MIDI against a stand-in for the chips that records what it is sent and when: note order and timing, MIDI clock, the pedal, the scale, chords, instruments, the kit and presets. Then it runs the real chips behind the layer. It checks that with nothing set the sound is the same, sample for sample, as the chips alone, and that the engines go back to their power-on settings after an instrument. It also checks that the kit sounds on both chips, and that a voice it used sounds afterwards as it did before. It also has three other uses:
 

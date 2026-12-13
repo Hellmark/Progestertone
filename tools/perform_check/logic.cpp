@@ -367,6 +367,23 @@ int main() {
   in({0xC4, 19}); in({0x94, 60, 100}); step();
   expect(!ccValues(4, 7).empty() && list(ccValues(4, 75)) == "127 ", "chosen again later, it comes back", list(ccValues(4, 75)));
 
+  // ---- the view a display reads
+  fresh();
+  perform_view_t pv;
+  perform_view(&pv);
+  expect(pv.ch[0].cc7 == 127 && pv.ch[0].cc75 == 64 && pv.ch[0].preset == -1 && pv.ch[0].octaves == 1 && pv.bpm == 120 &&
+         pv.kit_channel == 10 && pv.nes_channel == 1 && pv.gb_channel == 5, "view at power-on; unset CCs as the engine starts");
+  in({0xB2, 7, 90}); in({0xB2, 104, z(2, 6)}); in({0xB2, 108, z(3, 11)}); in({0xB2, 110, 40}); in({0xC2, 18});
+  in({0xB9, 7, 33}); in({0xC9, 2}); in({0xB0, 102, 3});
+  step();
+  perform_view(&pv);
+  expect(pv.ch[2].cc7 == 90 && pv.ch[2].arp == 2 && pv.scale == 3 && pv.bpm == 100 && pv.ch[2].program == 18 && pv.ch[2].preset == 2 &&
+         pv.kit_volume == 33 && pv.kit_program == 2 && pv.nes_channel == 3,
+         "view after the player's messages: volume, arp, scale, tempo, preset, kit, NES channel");
+  in({0xB2, 112, 127}); in({0xB2, 112, 0}); step();
+  perform_view(&pv);
+  expect(pv.presets_set == 0x0004, "and the preset saved into shows as set");
+
   printf(fails ? "%d FAILED\n" : "all logic checks passed\n", fails);
   return fails;
 }

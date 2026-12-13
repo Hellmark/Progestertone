@@ -18,5 +18,6 @@ void chips_midi_reset(synth_src_t src) { spy.push_back({samples, SpyEvent::RESET
 void chips_knob(int k, int v) { spy.push_back({samples, SpyEvent::KNOB, k, {(uint8_t)(v >> 5)}}); }
 void chips_all_notes_off(void) { spy.push_back({samples, SpyEvent::ALL_OFF, 0, {}}); }
 void chips_default_cc(synth_src_t src, uint8_t ch, uint8_t cc) { spy.push_back({samples, SpyEvent::DEFAULT_CC, (int)src, {ch, cc}}); }
+uint8_t chips_default_value(uint8_t, uint8_t cc) { return cc == 75 ? 64 : 0; }
 void chips_channels(uint8_t *nes, uint8_t *gb) { *nes = nesFirst; *gb = gbFirst; }
 void chips_render(int32_t *l, int32_t *r) { *l = *r = 0; samples++; }

@@ -126,6 +126,124 @@ menu "Progestertone"
         range 1 10
         default 6
 
+    config PROGESTERTONE_PANEL
+        bool "Panel board: screen and encoders"
+        default n
+        help
+            An SSD1306 128x64 I2C screen and up to four push encoders
+            (KY-040 or bare EC11), showing pages of four settings, one under
+            each encoder. Leave off when the board isn't fitted.
+
+    config PROGESTERTONE_PANEL_SDA_GPIO
+        int "Screen SDA GPIO"
+        depends on PROGESTERTONE_PANEL
+        range 0 48
+        default 1
+
+    config PROGESTERTONE_PANEL_SCL_GPIO
+        int "Screen SCL (SCK) GPIO"
+        depends on PROGESTERTONE_PANEL
+        range 0 48
+        default 2
+
+    config PROGESTERTONE_PANEL_I2C_ADDRESS
+        hex "Screen I2C address"
+        depends on PROGESTERTONE_PANEL
+        default 0x3C
+        help
+            0x3C on most modules; 0x3D when the address jumper is moved.
+
+    config PROGESTERTONE_PANEL_ENCODERS
+        int "Encoders"
+        depends on PROGESTERTONE_PANEL
+        range 1 4
+        default 4
+        help
+            How many are fitted. They take the menu's places in order: top
+            left, top right, bottom left, bottom right.
+
+    config PROGESTERTONE_PANEL_COUNTS_PER_DETENT
+        int "Encoder steps per click"
+        depends on PROGESTERTONE_PANEL
+        range 1 4
+        default 4
+        help
+            4 for the usual EC11 (KY-040): one full cycle per click. Set 2 if
+            a setting moves two steps a click. If an encoder runs backwards,
+            swap its A and B GPIOs.
+
+    config PROGESTERTONE_PANEL_ENC1_A_GPIO
+        int "Encoder 1: A (CLK) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 1
+        range 0 48
+        default 9
+
+    config PROGESTERTONE_PANEL_ENC1_B_GPIO
+        int "Encoder 1: B (DT) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 1
+        range 0 48
+        default 10
+
+    config PROGESTERTONE_PANEL_ENC1_PUSH_GPIO
+        int "Encoder 1: push (SW) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 1
+        range 0 48
+        default 11
+
+    config PROGESTERTONE_PANEL_ENC2_A_GPIO
+        int "Encoder 2: A (CLK) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 2
+        range 0 48
+        default 12
+
+    config PROGESTERTONE_PANEL_ENC2_B_GPIO
+        int "Encoder 2: B (DT) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 2
+        range 0 48
+        default 13
+
+    config PROGESTERTONE_PANEL_ENC2_PUSH_GPIO
+        int "Encoder 2: push (SW) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 2
+        range 0 48
+        default 14
+
+    config PROGESTERTONE_PANEL_ENC3_A_GPIO
+        int "Encoder 3: A (CLK) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 3
+        range 0 48
+        default 42
+
+    config PROGESTERTONE_PANEL_ENC3_B_GPIO
+        int "Encoder 3: B (DT) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 3
+        range 0 48
+        default 41
+
+    config PROGESTERTONE_PANEL_ENC3_PUSH_GPIO
+        int "Encoder 3: push (SW) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 3
+        range 0 48
+        default 40
+
+    config PROGESTERTONE_PANEL_ENC4_A_GPIO
+        int "Encoder 4: A (CLK) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 4
+        range 0 48
+        default 39
+
+    config PROGESTERTONE_PANEL_ENC4_B_GPIO
+        int "Encoder 4: B (DT) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 4
+        range 0 48
+        default 38
+
+    config PROGESTERTONE_PANEL_ENC4_PUSH_GPIO
+        int "Encoder 4: push (SW) GPIO"
+        depends on PROGESTERTONE_PANEL && PROGESTERTONE_PANEL_ENCODERS >= 4
+        range 0 48
+        default 47
+
     config PROGESTERTONE_BLE_NAME
         string "BLE MIDI name"
         default "Progestertone"

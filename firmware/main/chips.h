@@ -47,6 +47,11 @@ void chips_all_notes_off(void);
  * value can't do it. Sent as from src. */
 void chips_default_cc(synth_src_t src, uint8_t channel, uint8_t cc);
 
+/* Where a CC starts on a MIDI channel (0-15), for a display: the NES
+ * engine's value if it plays the channel, else the Game Boy's, else 0.
+ * Audio side, like the engines' settings. */
+uint8_t chips_default_value(uint8_t channel, uint8_t cc);
+
 /* Each engine's first MIDI channel (1-13, 0 = off), as last set. */
 void chips_channels(uint8_t *nes_channel, uint8_t *gb_channel);
 
