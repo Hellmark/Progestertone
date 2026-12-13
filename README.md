@@ -41,7 +41,7 @@ The S3 has one native USB port, so the synth is either a USB device to a compute
 
 ## Firmware
 
-ESP-IDF (v6.1), in [`firmware/`](firmware/). The BLE MIDI, the TRS MIDI input and the MIDI parsing come from [HRT](https://github.com/Hellmark/HRT), which already runs them on this dev board. The sound engine is [The_SynthNES](https://github.com/Hellmark/The_SynthNES)'s, copied unchanged into `firmware/main/nes_synth.cpp`, so the two synths sound the same.
+ESP-IDF (v6.1), in [`firmware/`](firmware/). How the code fits together, the design decisions and the plan are in [`docs/development.md`](docs/development.md). The BLE MIDI, the TRS MIDI input and the MIDI parsing come from [HRT](https://github.com/Hellmark/HRT), which already runs them on this dev board. The sound engine is [The_SynthNES](https://github.com/Hellmark/The_SynthNES)'s, copied unchanged into `firmware/main/nes_synth.cpp`, so the two synths sound the same.
 
 | Part | State |
 |---|---|
