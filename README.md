@@ -71,7 +71,8 @@ The synth's own pins are all on the dev board's left row, so the board can keep 
 | 0 (BOOT) | Opens BLE pairing |
 | 48 | The board's RGB LED: BLE status |
 | 19, 20 | The native USB port's D− and D+ (fixed, and wired to the right USB-C already) |
-| 1, 2 | Panel board: the screen's SDA and SCL (marked SCK on some modules) |
+| 1, 2 | Panel board: the screen. OLED: SDA and SCL (marked SCK on some modules). ST7789: DIN and CLK |
+| 21, 7, 3 | Panel board, ST7789 only: DC, CS and RST |
 | 9, 10, 11 | Panel board: encoder 1 (top left): A (CLK), B (DT), push (SW) |
 | 12, 13, 14 | Panel board: encoder 2 (top right) |
 | 42, 41, 40 | Panel board: encoder 3 (bottom left) |
@@ -101,7 +102,9 @@ PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on L
 | USB mode with no switch | Device for a computer (only shown when the switch GPIO is −1) |
 | USB device name | Progestertone: what the computer calls the synth, its MIDI port and its sound input |
 | Read the three knobs | Off: turn it on only when the pots are fitted, as loose pins read noise |
-| Panel board: screen and encoders | Off: turn it on when the board is fitted. Then: its pins, the screen's I2C address (0x3C), how many encoders (4), and steps per click (4, for the usual EC11) |
+| Panel board: screen and encoders | Off: turn it on when the board is fitted. Then: which screen (SSD1306 OLED), its pins, how many encoders (4), and steps per click (4, for the usual EC11) |
+| Panel board, OLED | I2C address 0x3C |
+| Panel board, ST7789 | Size 172 × 320 with an offset of 34, SPI mode 0 at 20 MHz, colors inverted (right for most of these), text amber (0xFFB000) on black, picture upside down off, red and blue swapped off, backlight on 3.3 V (or a GPIO) |
 | BLE MIDI name | Progestertone (29 characters at most) |
 | BLE MIDI short name | PRGSTRT1 (8 characters at most): the one in the advertisement itself, for scanners that don't ask for the full name |
 | Pairing button GPIO | None: BOOT only |
@@ -301,7 +304,7 @@ The key picks the setting by its place in two octaves, counted from any C whose 
 
 ### Panel board
 
-For playing without a keyboard's knobs, or to see what is set: a 0.96" SSD1306 screen (128 × 64, I2C) and four push encoders, bare EC11s or KY-040 modules, set out as the screen's four places. The screen shows a page of four settings, each above the encoder that turns it.
+For playing without a keyboard's knobs, or to see what is set: a screen and four push encoders, bare EC11s or KY-040 modules, set out as the screen's four places. The screen shows a page of four settings, each above the encoder that turns it.
 
 | Page | Top left | Top right | Bottom left | Bottom right |
 |---|---|---|---|---|
@@ -324,7 +327,21 @@ For playing without a keyboard's knobs, or to see what is set: a 0.96" SSD1306 s
 - A setting that does nothing on that channel shows "-": duty on the triangle, sweep on the NES.
 - Scale, root, tempo and the chips' channels are the same on every channel.
 - The encoders are read by the S3's pulse counters, so a quick turn doesn't lose clicks. If one turns the wrong way, swap its A and B pins in the settings.
-- The screen module takes 3.3 V. Its pins run GND, VDD, SCK, SDA.
+- The screen module takes 3.3 V.
+
+| Screen | How it shows the pages | Pins |
+|---|---|---|
+| 0.96" SSD1306 OLED, 128 × 64, I2C | As drawn | GND, VDD, SCK, SDA |
+| ST7789 color LCD, SPI, such as the 1.47" 172 × 320 | Turned sideways, twice the size in the middle, in two colors (amber on black unless changed) | VCC, GND, DIN, CLK, CS, DC, RST, BL |
+
+ST7789 notes:
+
+- The ST7789 can't be heard back (it has no data line out), so the synth can't tell whether one is fitted.
+- A picture cut off along one long edge, with garbage along the other, means the offset is wrong for that screen. 172 × 320 screens use 34, 170 × 320 use 35, 240 × 320 use 0.
+- Black showing as white: turn off "invert colors". Blue showing as red: turn on "red and blue swapped".
+- Upside down: turn on "turn the picture upside down".
+- A module with no CS pin: set CS to −1 and try SPI mode 3.
+- Garbled now and then over long leads: lower the SPI clock.
 
 ### BLE pairing
 
@@ -362,7 +379,7 @@ Power needs care. As a host, the synth must put 5 V on the port for the keyboard
 
 [`tools/controls_check/check.sh`](tools/controls_check/check.sh) checks the keyboard controls: knob learn in either order, the setting each key picks, the knob ranges, a map for each keyboard found again by name, the MPK mini IV's ports and buttons, and the maps saved and loaded again.
 
-[`tools/menu_check/check.sh`](tools/menu_check/check.sh) checks the panel board's menu: what each encoder sends on each kind of channel, the pages, saving a preset, and that every value fits in its place on the screen. Give it a folder (`check.sh pages/`) and it draws each page there as a picture. The screen's font comes from the X11 "misc-fixed" fonts, which are public domain; [`tools/font/make_font.py`](tools/font/make_font.py) makes it.
+[`tools/menu_check/check.sh`](tools/menu_check/check.sh) checks the panel board's menu: what each encoder sends on each kind of channel, the pages, saving a preset, and that every value fits in its place on the screen. Give it a folder (`check.sh pages/`) and it draws each page there as a picture, plus one as a 172 × 320 ST7789 shows it. The screen's font comes from the X11 "misc-fixed" fonts, which are public domain; [`tools/font/make_font.py`](tools/font/make_font.py) makes it.
 
 [`tools/perform_check/check.sh`](tools/perform_check/check.sh) checks the playing layer. First it checks the layer's MIDI against a stand-in for the chips that records what it is sent and when: note order and timing, MIDI clock, the pedal, the scale, chords, instruments, the kit and presets. Then it runs the real chips behind the layer. It checks that with nothing set the sound is the same, sample for sample, as the chips alone, and that the engines go back to their power-on settings after an instrument. It also checks that the kit sounds on both chips, and that a voice it used sounds afterwards as it did before. It also has three other uses:
 

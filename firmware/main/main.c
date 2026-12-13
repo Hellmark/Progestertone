@@ -56,6 +56,15 @@ _Static_assert(CONTROLS_HOST_PORTS == USB_MIDI_HOST_MAX_DEVICES, "a controls por
 #ifndef CONFIG_PROGESTERTONE_DUO_MODE
 #define CONFIG_PROGESTERTONE_DUO_MODE 0
 #endif
+#ifndef CONFIG_PROGESTERTONE_PANEL_UPSIDE_DOWN
+#define CONFIG_PROGESTERTONE_PANEL_UPSIDE_DOWN 0
+#endif
+#ifndef CONFIG_PROGESTERTONE_PANEL_INVERT
+#define CONFIG_PROGESTERTONE_PANEL_INVERT 0
+#endif
+#ifndef CONFIG_PROGESTERTONE_PANEL_BGR
+#define CONFIG_PROGESTERTONE_PANEL_BGR 0
+#endif
 
 static const char *TAG = "progestertone";
 
@@ -449,9 +458,32 @@ static void midi_task(void *arg)
 static void panel_board_start_from_config(void)
 {
     panel_board_config_t cfg = {
+#if CONFIG_PROGESTERTONE_PANEL_SCREEN_ST7789
+        .screen = PANEL_SCREEN_ST7789,
+        .st7789 = {
+            .mosi_gpio = CONFIG_PROGESTERTONE_PANEL_MOSI_GPIO,
+            .sclk_gpio = CONFIG_PROGESTERTONE_PANEL_SCLK_GPIO,
+            .dc_gpio = CONFIG_PROGESTERTONE_PANEL_DC_GPIO,
+            .cs_gpio = CONFIG_PROGESTERTONE_PANEL_CS_GPIO,
+            .reset_gpio = CONFIG_PROGESTERTONE_PANEL_RST_GPIO,
+            .backlight_gpio = CONFIG_PROGESTERTONE_PANEL_BL_GPIO,
+            .spi_mode = CONFIG_PROGESTERTONE_PANEL_SPI_MODE,
+            .spi_hz = CONFIG_PROGESTERTONE_PANEL_SPI_MHZ * 1000000,
+            .short_side = CONFIG_PROGESTERTONE_PANEL_SHORT_SIDE,
+            .long_side = CONFIG_PROGESTERTONE_PANEL_LONG_SIDE,
+            .gap = CONFIG_PROGESTERTONE_PANEL_GAP,
+            .upside_down = CONFIG_PROGESTERTONE_PANEL_UPSIDE_DOWN,
+            .invert = CONFIG_PROGESTERTONE_PANEL_INVERT,
+            .bgr = CONFIG_PROGESTERTONE_PANEL_BGR,
+            .text_rgb = CONFIG_PROGESTERTONE_PANEL_TEXT_COLOR,
+            .back_rgb = CONFIG_PROGESTERTONE_PANEL_BACK_COLOR,
+        },
+#else
+        .screen = PANEL_SCREEN_SSD1306,
         .sda_gpio = CONFIG_PROGESTERTONE_PANEL_SDA_GPIO,
         .scl_gpio = CONFIG_PROGESTERTONE_PANEL_SCL_GPIO,
         .i2c_address = CONFIG_PROGESTERTONE_PANEL_I2C_ADDRESS,
+#endif
         .encoders = CONFIG_PROGESTERTONE_PANEL_ENCODERS,
         .a_gpio = {CONFIG_PROGESTERTONE_PANEL_ENC1_A_GPIO},
         .b_gpio = {CONFIG_PROGESTERTONE_PANEL_ENC1_B_GPIO},

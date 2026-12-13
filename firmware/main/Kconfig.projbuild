@@ -130,28 +130,157 @@ menu "Progestertone"
         bool "Panel board: screen and encoders"
         default n
         help
-            An SSD1306 128x64 I2C screen and up to four push encoders
-            (KY-040 or bare EC11), showing pages of four settings, one under
-            each encoder. Leave off when the board isn't fitted.
+            A screen (SSD1306 128x64 I2C OLED, or an ST7789 color LCD over
+            SPI) and up to four push encoders (KY-040 or bare EC11), showing
+            pages of four settings, one under each encoder. Leave off when
+            the board isn't fitted.
+
+    choice PROGESTERTONE_PANEL_SCREEN
+        prompt "Screen"
+        depends on PROGESTERTONE_PANEL
+        default PROGESTERTONE_PANEL_SCREEN_SSD1306
+
+        config PROGESTERTONE_PANEL_SCREEN_SSD1306
+            bool "SSD1306 OLED, 128x64, I2C"
+
+        config PROGESTERTONE_PANEL_SCREEN_ST7789
+            bool "ST7789 color LCD, SPI"
+            help
+                The menu's 128x64 picture is drawn twice the size, in two
+                colors, in the middle of the screen, turned sideways. A
+                screen too small for that gets it at its own size.
+    endchoice
 
     config PROGESTERTONE_PANEL_SDA_GPIO
         int "Screen SDA GPIO"
-        depends on PROGESTERTONE_PANEL
+        depends on PROGESTERTONE_PANEL_SCREEN_SSD1306
         range 0 48
         default 1
 
     config PROGESTERTONE_PANEL_SCL_GPIO
         int "Screen SCL (SCK) GPIO"
-        depends on PROGESTERTONE_PANEL
+        depends on PROGESTERTONE_PANEL_SCREEN_SSD1306
         range 0 48
         default 2
 
     config PROGESTERTONE_PANEL_I2C_ADDRESS
         hex "Screen I2C address"
-        depends on PROGESTERTONE_PANEL
+        depends on PROGESTERTONE_PANEL_SCREEN_SSD1306
         default 0x3C
         help
             0x3C on most modules; 0x3D when the address jumper is moved.
+
+    config PROGESTERTONE_PANEL_MOSI_GPIO
+        int "Screen DIN (MOSI, marked SDA on some modules) GPIO"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 0 48
+        default 1
+
+    config PROGESTERTONE_PANEL_SCLK_GPIO
+        int "Screen CLK (marked SCL on some modules) GPIO"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 0 48
+        default 2
+
+    config PROGESTERTONE_PANEL_DC_GPIO
+        int "Screen DC GPIO"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 0 48
+        default 21
+
+    config PROGESTERTONE_PANEL_CS_GPIO
+        int "Screen CS GPIO"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range -1 48
+        default 7
+        help
+            -1 when the module has no CS pin (it is tied low on the module);
+            those usually need SPI mode 3.
+
+    config PROGESTERTONE_PANEL_RST_GPIO
+        int "Screen RST GPIO"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range -1 48
+        default 3
+        help
+            -1 when RST is tied to 3.3 V; the screen is then reset by command.
+
+    config PROGESTERTONE_PANEL_BL_GPIO
+        int "Screen backlight (BL) GPIO"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range -1 48
+        default -1
+        help
+            -1 when BL is wired to 3.3 V. With a GPIO the backlight comes on
+            once the screen has been cleared.
+
+    config PROGESTERTONE_PANEL_SPI_MODE
+        int "Screen SPI mode"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 0 3
+        default 0
+
+    config PROGESTERTONE_PANEL_SPI_MHZ
+        int "Screen SPI clock (MHz)"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 1 80
+        default 20
+        help
+            20 MHz sends a changed strip in about 3 ms and is safe over
+            Dupont leads; try 40 with short ones.
+
+    config PROGESTERTONE_PANEL_SHORT_SIDE
+        int "Screen pixels on the short side"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 64 240
+        default 172
+
+    config PROGESTERTONE_PANEL_LONG_SIDE
+        int "Screen pixels on the long side"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 128 320
+        default 320
+
+    config PROGESTERTONE_PANEL_GAP
+        int "Screen offset on the short side"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 0 120
+        default 34
+        help
+            Where the visible pixels start in the controller's 240 columns:
+            34 on 172x320 screens, 35 on 170x320, 0 on 240x320.
+            A picture cut off on one long edge and with garbage on the
+            other means this is wrong.
+
+    config PROGESTERTONE_PANEL_UPSIDE_DOWN
+        bool "Screen: turn the picture upside down"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        default n
+
+    config PROGESTERTONE_PANEL_INVERT
+        bool "Screen: invert colors"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        default y
+        help
+            On for most ST7789 modules (IPS panels); turn off if black
+            shows white.
+
+    config PROGESTERTONE_PANEL_BGR
+        bool "Screen: red and blue swapped"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        default n
+
+    config PROGESTERTONE_PANEL_TEXT_COLOR
+        hex "Screen text color (0xRRGGBB)"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 0 0xFFFFFF
+        default 0xFFB000
+
+    config PROGESTERTONE_PANEL_BACK_COLOR
+        hex "Screen background color (0xRRGGBB)"
+        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        range 0 0xFFFFFF
+        default 0x000000
 
     config PROGESTERTONE_PANEL_ENCODERS
         int "Encoders"
