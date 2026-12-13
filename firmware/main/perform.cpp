@@ -1,5 +1,6 @@
 /* The player's layer above the chips: arpeggiator, chords, scale, sustain
- * pedal and instruments. See perform.h for the MIDI map.
+ * pedal, instruments, presets and the kit of drums and sound effects. See
+ * perform.h for the MIDI map.
  *
  * Everything here runs in the audio task, one sample at a time: the control
  * calls only put messages on a queue (one writer, one reader, no locks), and
@@ -134,8 +135,11 @@ struct Chan {
   uint8_t arpMode, rate, octaves, chord, program;
   // the player's own settings for what instruments take over; user70/75 -1 = never set (the engines' own)
   uint8_t user7;
-  int16_t user70, user75;
+  int16_t user1, user10, user70, user75, user76, user78;
   uint16_t userBend;
+  int8_t presetSlot;       // the user preset last chosen, 0-15, where CC112 saves; -1: none yet
+  bool saveDown;           // CC112 is held
+  bool borrowed;           // the kit is playing this channel's voice: the player's messages wait
   Sound sounds[MAX_KEYS];
   uint8_t nSounds;
   // arpeggiator
@@ -163,6 +167,7 @@ static uint64_t lastExtClock;
 static bool extClockSeen;
 static int64_t clockCount;               // clocks since the grid started; -1 after Start, so the next is the downbeat
 static uint32_t rng = 0x2A03C0DEu;
+static bool duo;
 
 static uint32_t random32() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
 static uint8_t zone(uint8_t val, int zones) { return (uint8_t)(val * zones / 128); }
@@ -171,10 +176,15 @@ static const Instrument &instrument(const Chan &c) { return INSTRUMENTS[c.progra
 static bool hasVolRelease(const Chan &c) { const Macro &m = instrument(c).m[M_VOL]; return m.len && m.release >= 0; }
 static bool externalClock() { return extClockSeen && now - lastExtClock < CLOCK_TIMEOUT; }
 
-// ---- out to the chips
+// ---- out to the chips. A channel the kit has borrowed hears only the kit,
+// until it is given back: then what it missed is sent again (giveBack).
+static void toChips(synth_src_t src, const uint8_t *b, int len) {
+  if (b[0] >= 0x80 && b[0] < 0xF0 && chans[b[0] & 15].borrowed) return;
+  chips_midi(src, b, len);
+}
 static void send3(synth_src_t src, uint8_t a, uint8_t b, uint8_t c) {
   uint8_t m[3] = {a, b, c};
-  chips_midi(src, m, 3);
+  toChips(src, m, 3);
 }
 static void noteOn(synth_src_t src, int ch, uint8_t note, uint8_t vel) { send3(src, (uint8_t)(0x90 | ch), note, vel); }
 static void noteOff(synth_src_t src, int ch, uint8_t note) { send3(src, (uint8_t)(0x80 | ch), note, 0); }
@@ -326,7 +336,34 @@ static void applyMacros(int ch) {
 // A setting an instrument had taken over goes back to the player's
 static void restoreCC(int ch, uint8_t num, int16_t user) {
   if (user >= 0) cc(SELF, ch, num, (uint8_t)user);
-  else chips_default_cc(SELF, (uint8_t)ch, num);
+  else if (!chans[ch].borrowed) chips_default_cc(SELF, (uint8_t)ch, num);
+}
+
+// The player's value of a CC that instruments, presets or the kit set, sent
+// again; or, where the instrument holds it, the instrument's. force: the
+// engine may have something else (the kit was there), so the instrument's
+// value goes again too.
+static void sendUserCC(int ch, uint8_t num, bool force) {
+  Chan &c = chans[ch];
+  const Instrument &in = instrument(c);
+  switch (num) {
+    case 7:                                            // the volume macro scales the player's volume
+      if (in.m[M_VOL].len) { if (force) c.sent7 = -1; applyMacros(ch); }
+      else cc(SELF, ch, 7, c.user7);
+      break;
+    case 75:
+      if (!in.m[M_VOL].len) restoreCC(ch, 75, c.user75);
+      else if (force) cc(SELF, ch, 75, 127);
+      break;
+    case 70:
+      if (!in.m[M_DUTY].len) restoreCC(ch, 70, c.user70);
+      else if (force) { c.sent70 = -1; applyMacros(ch); }
+      break;
+    case 1: restoreCC(ch, 1, c.user1); break;
+    case 10: restoreCC(ch, 10, c.user10); break;
+    case 76: restoreCC(ch, 76, c.user76); break;
+    case 78: restoreCC(ch, 78, c.user78); break;
+  }
 }
 
 // What an instrument holds while it is chosen: the hardware envelope at
@@ -609,6 +646,363 @@ static void silenceChannel(int ch) {
   c.releasing = false;
 }
 
+// ================================================================== the kit: drums and sound effects
+// Each sound is one or two parts, each played on one of an engine's voices
+// a frame at a time: a step holds a note and a level (0-15) for some frames,
+// and can slide the note a semitone a frame or let the level fall. Levels go
+// out as CC7 (as the instruments' volume macro does), notes as note-ons only
+// when the note changes, so a noise keeps running and a triangle keeps its
+// phase. The voice's own envelope is held at full, its vibrato and sweep off.
+struct Step { uint8_t note, level, frames; int8_t slide; uint8_t fade; };   // fade: frames each level lasts as it falls; 0 = steady
+enum { KV_PULSE, KV_TONE, KV_NOISE };                  // pulse, triangle or wave, noise
+// duty: a CC70 value, -1 = leave it. soft: a part that only adds to a sound
+// (a kick's click of noise, a snare's thump of triangle) plays only where the
+// kit isn't already playing, so it never cuts a cymbal or a kick short.
+struct Part { uint8_t voice; int8_t duty; bool soft; const Step *s; uint8_t n; };
+struct KitSound { const char *name; Part p[2]; };
+#define PART(voice, duty, a) {voice, duty, false, a, (uint8_t)(sizeof(a) / sizeof(a[0]))}
+#define SOFT(voice, duty, a) {voice, duty, true, a, (uint8_t)(sizeof(a) / sizeof(a[0]))}
+#define NO_PART {0, -1, false, nullptr, 0}
+static const int8_t TONE_DUTY = 64;                    // the Game Boy wave's sine; the NES triangle has none
+
+// Noise notes: 36-51 long noise, slowest to fastest; 52-67 short ("metallic")
+static const Step KICK_T[]   = {{52, 15, 1, 0, 0}, {46, 15, 1, 0, 0}, {41, 15, 1, 0, 0}, {37, 15, 1, 0, 0}, {34, 15, 2, 0, 0}, {32, 15, 4, 0, 1}};
+static const Step KICK_N[]   = {{47, 9, 1, 0, 0}};
+static const Step RIM_N[]    = {{60, 12, 2, 0, 1}};
+static const Step SNARE_T[]  = {{55, 15, 1, 0, 0}, {50, 15, 1, 0, 0}, {46, 12, 1, 0, 0}};
+static const Step SNARE_N[]  = {{47, 15, 12, 0, 1}};
+static const Step CLAP_N[]   = {{48, 14, 1, 0, 0}, {48, 0, 1, 0, 0}, {48, 13, 1, 0, 0}, {48, 0, 1, 0, 0}, {48, 12, 10, 0, 1}};
+static const Step SNARE2_T[] = {{57, 15, 1, 0, 0}, {52, 15, 1, 0, 0}};
+static const Step SNARE2_N[] = {{49, 15, 8, 0, 1}};
+static const Step TOM_N[]    = {{44, 7, 1, 0, 0}};
+#define TOM(name, n) static const Step name[] = {{n, 15, 2, -1, 0}, {n - 2, 14, 12, 0, 1}}
+TOM(TOM1_T, 43); TOM(TOM2_T, 46); TOM(TOM3_T, 48); TOM(TOM4_T, 51); TOM(TOM5_T, 54); TOM(TOM6_T, 57);
+static const Step HAT_N[]    = {{50, 10, 3, 0, 1}};
+static const Step PEDAL_N[]  = {{50, 7, 4, 0, 1}};
+static const Step OPEN_N[]   = {{50, 11, 20, 0, 2}};
+static const Step CRASH_N[]  = {{50, 15, 2, 0, 0}, {48, 14, 48, 0, 4}};
+static const Step RIDE_N[]   = {{66, 8, 24, 0, 4}};
+static const Step CHINA_N[]  = {{49, 15, 36, 0, 3}};
+static const Step BELL_N[]   = {{63, 12, 16, 0, 2}};
+static const Step TAMB_N[]   = {{51, 11, 2, 0, 1}, {51, 0, 1, 0, 0}, {51, 10, 8, 0, 1}};
+static const Step SPLASH_N[] = {{50, 13, 24, 0, 2}};
+static const Step COWBELL_N[] = {{58, 13, 10, 0, 1}};
+static const Step CRASH2_N[] = {{47, 15, 56, 0, 4}};
+static const Step SLAP_N[]   = {{44, 12, 3, 0, 0}, {44, 4, 3, 0, 0}, {44, 11, 3, 0, 0}, {44, 3, 3, 0, 0}, {44, 9, 3, 0, 0}, {44, 2, 3, 0, 0}, {44, 7, 12, 0, 2}};
+static const Step RIDE2_N[]  = {{65, 9, 28, 0, 4}};
+
+static const KitSound DRUMS[] = {                      // keys 35-59, the General MIDI drum map
+  {"Kick 2",        {PART(KV_TONE, TONE_DUTY, KICK_T), SOFT(KV_NOISE, -1, KICK_N)}},
+  {"Kick",          {PART(KV_TONE, TONE_DUTY, KICK_T), SOFT(KV_NOISE, -1, KICK_N)}},
+  {"Rim",           {PART(KV_NOISE, -1, RIM_N), NO_PART}},
+  {"Snare",         {SOFT(KV_TONE, TONE_DUTY, SNARE_T), PART(KV_NOISE, -1, SNARE_N)}},
+  {"Clap",          {PART(KV_NOISE, -1, CLAP_N), NO_PART}},
+  {"Snare 2",       {SOFT(KV_TONE, TONE_DUTY, SNARE2_T), PART(KV_NOISE, -1, SNARE2_N)}},
+  {"Low floor tom", {PART(KV_TONE, TONE_DUTY, TOM1_T), SOFT(KV_NOISE, -1, TOM_N)}},
+  {"Closed hat",    {PART(KV_NOISE, -1, HAT_N), NO_PART}},
+  {"Floor tom",     {PART(KV_TONE, TONE_DUTY, TOM2_T), SOFT(KV_NOISE, -1, TOM_N)}},
+  {"Pedal hat",     {PART(KV_NOISE, -1, PEDAL_N), NO_PART}},
+  {"Low tom",       {PART(KV_TONE, TONE_DUTY, TOM3_T), SOFT(KV_NOISE, -1, TOM_N)}},
+  {"Open hat",      {PART(KV_NOISE, -1, OPEN_N), NO_PART}},
+  {"Mid tom",       {PART(KV_TONE, TONE_DUTY, TOM4_T), SOFT(KV_NOISE, -1, TOM_N)}},
+  {"High mid tom",  {PART(KV_TONE, TONE_DUTY, TOM5_T), SOFT(KV_NOISE, -1, TOM_N)}},
+  {"Crash",         {PART(KV_NOISE, -1, CRASH_N), NO_PART}},
+  {"High tom",      {PART(KV_TONE, TONE_DUTY, TOM6_T), SOFT(KV_NOISE, -1, TOM_N)}},
+  {"Ride",          {PART(KV_NOISE, -1, RIDE_N), NO_PART}},
+  {"China",         {PART(KV_NOISE, -1, CHINA_N), NO_PART}},
+  {"Ride bell",     {PART(KV_NOISE, -1, BELL_N), NO_PART}},
+  {"Tambourine",    {PART(KV_NOISE, -1, TAMB_N), NO_PART}},
+  {"Splash",        {PART(KV_NOISE, -1, SPLASH_N), NO_PART}},
+  {"Cowbell",       {PART(KV_NOISE, -1, COWBELL_N), NO_PART}},
+  {"Crash 2",       {PART(KV_NOISE, -1, CRASH2_N), NO_PART}},
+  {"Vibraslap",     {PART(KV_NOISE, -1, SLAP_N), NO_PART}},
+  {"Ride 2",        {PART(KV_NOISE, -1, RIDE2_N), NO_PART}},
+};
+static const int FIRST_DRUM = 35, NUM_DRUMS = sizeof DRUMS / sizeof DRUMS[0];
+
+static const Step COIN_P[]   = {{81, 15, 4, 0, 0}, {88, 15, 24, 0, 2}};
+static const Step JUMP_P[]   = {{60, 13, 14, 1, 0}};
+static const Step LASER_P[]  = {{96, 15, 16, -3, 2}};
+static const Step POWER_P[]  = {{60, 12, 3, 0, 0}, {64, 12, 3, 0, 0}, {67, 12, 3, 0, 0}, {72, 12, 3, 0, 0}, {62, 12, 3, 0, 0},
+                                {65, 12, 3, 0, 0}, {69, 12, 3, 0, 0}, {74, 12, 3, 0, 0}, {64, 12, 3, 0, 0}, {67, 12, 3, 0, 0},
+                                {71, 12, 3, 0, 0}, {76, 12, 3, 0, 0}, {79, 12, 12, 0, 1}};
+static const Step FANFARE_P[] = {{72, 13, 5, 0, 0}, {76, 13, 5, 0, 0}, {79, 13, 5, 0, 0}, {84, 13, 5, 0, 0}, {79, 13, 5, 0, 0}, {84, 14, 20, 0, 2}};
+static const Step HURT_P[]   = {{62, 15, 10, -1, 1}};
+static const Step HURT_N[]   = {{45, 15, 6, 0, 2}};
+static const Step BOOM_N[]   = {{46, 15, 4, -1, 0}, {42, 15, 40, 0, 3}};
+static const Step SHOOT_N[]  = {{51, 15, 8, -1, 1}};
+static const Step BLIP_P[]   = {{84, 12, 3, 0, 0}, {91, 12, 4, 0, 1}};
+static const Step BOING_T[]  = {{43, 15, 8, 2, 0}, {59, 15, 14, -1, 1}};
+static const Step ALARM_P[]  = {{76, 12, 6, 0, 0}, {71, 12, 6, 0, 0}, {76, 12, 6, 0, 0}, {71, 12, 6, 0, 0},
+                                {76, 12, 6, 0, 0}, {71, 12, 6, 0, 0}, {76, 12, 6, 0, 0}, {71, 12, 6, 0, 1}};
+static const Step WARP_P[]   = {{48, 12, 36, 1, 0}, {84, 12, 12, 0, 1}};
+
+static const KitSound EFFECTS[12] = {                  // keys 60-71
+  {"Coin",      {PART(KV_PULSE, 64, COIN_P), NO_PART}},
+  {"Jump",      {PART(KV_PULSE, 32, JUMP_P), NO_PART}},
+  {"Laser",     {PART(KV_PULSE, 0, LASER_P), NO_PART}},
+  {"Power up",  {PART(KV_PULSE, 64, POWER_P), NO_PART}},
+  {"Fanfare",   {PART(KV_PULSE, 32, FANFARE_P), NO_PART}},
+  {"Hurt",      {PART(KV_PULSE, 0, HURT_P), PART(KV_NOISE, -1, HURT_N)}},
+  {"Explosion", {PART(KV_NOISE, -1, BOOM_N), NO_PART}},
+  {"Shoot",     {PART(KV_NOISE, -1, SHOOT_N), NO_PART}},
+  {"Blip",      {PART(KV_PULSE, 32, BLIP_P), NO_PART}},
+  {"Boing",     {PART(KV_TONE, TONE_DUTY, BOING_T), NO_PART}},
+  {"Alarm",     {PART(KV_PULSE, 64, ALARM_P), NO_PART}},
+  {"Warp",      {PART(KV_PULSE, 64, WARP_P), NO_PART}},
+};
+static const int FIRST_EFFECT = 60;
+
+enum { ENGINE_NES, ENGINE_GB };
+static const uint8_t KIT_ENGINES[PERFORM_KIT_PROGRAMS][2] = {   // drums, effects
+  {ENGINE_NES, ENGINE_NES}, {ENGINE_GB, ENGINE_GB}, {ENGINE_NES, ENGINE_GB}, {ENGINE_GB, ENGINE_NES},
+};
+
+struct KitVoice {
+  const Part *part;        // nullptr: not playing
+  uint8_t step, frame, vel;
+  int8_t transpose;
+  int16_t note, cc7;       // as last sent; -1: none
+  uint64_t frameAt;
+};
+static KitVoice kitVoices[CHANNELS];   // by the MIDI channel of the voice it plays
+static volatile int8_t kitCh;          // 0-15, -1: no kit
+static uint8_t kitProgram, kitVolume;
+
+static void kitSend(int ch, uint8_t a, uint8_t b, uint8_t c) {
+  uint8_t m[3] = {(uint8_t)(a | ch), b, c};
+  chips_midi(SELF, m, 3);
+}
+
+// The MIDI channel of an engine's voice; -1 if the engine is off
+static int voiceChannel(int engine, int voice) {
+  uint8_t n, g;
+  chips_channels(&n, &g);
+  int first = engine == ENGINE_NES ? n : g;
+  if (!first) return -1;
+  int ch = first - 1 + (voice == KV_PULSE ? (duo ? 0 : 1) : voice == KV_TONE ? 2 : 3);
+  return ch < CHANNELS ? ch : -1;
+}
+
+// What the kit holds on a voice it plays: full envelope, no vibrato or sweep, its duty
+static void kitHold(int ch) {
+  kitSend(ch, 0xB0, 75, 127);
+  kitSend(ch, 0xB0, 1, 0);
+  kitSend(ch, 0xB0, 78, 64);
+  kitSend(ch, 0xE0, 0, 64);
+  if (kitVoices[ch].part->duty >= 0) kitSend(ch, 0xB0, 70, (uint8_t)kitVoices[ch].part->duty);
+}
+
+// The player's notes there stop, and wait
+static void borrow(int ch) {
+  Chan &c = chans[ch];
+  for (int i = 0; i < c.nSounds; i++) noteOff(SELF, ch, c.sounds[i].out);
+  if (c.arpSounding) noteOff(SELF, ch, c.arpOut);
+  c.borrowed = true;
+}
+
+// ...and come back, with the settings the kit changed
+static void giveBack(int ch) {
+  Chan &c = chans[ch];
+  c.borrowed = false;
+  static const uint8_t TOUCHED[] = {7, 75, 70, 1, 78};   // what kitHold and kitFrame set
+  for (uint8_t num : TOUCHED) sendUserCC(ch, num, true);
+  if (c.user10 >= 0) sendUserCC(ch, 10, true);        // the player's, if changed meanwhile
+  if (c.user76 >= 0) sendUserCC(ch, 76, true);
+  if (instrument(c).m[M_PITCH].len) { c.sentBend = -1; applyMacros(ch); }
+  else bend(SELF, ch, c.userBend);
+  for (int i = 0; i < c.nSounds; i++) noteOn(SELF, ch, c.sounds[i].out, c.sounds[i].vel);   // the newest last: on one voice, it sounds
+  if (c.arpSounding) noteOn(SELF, ch, c.arpOut, c.arpVel);
+}
+
+static void kitFrame(int ch) {
+  KitVoice &k = kitVoices[ch];
+  const Step &s = k.part->s[k.step];
+  int note = s.note + (k.part->voice == KV_NOISE ? 0 : k.transpose) + s.slide * k.frame;
+  int level = s.level - (s.fade ? k.frame / s.fade : 0);
+  note = clampNote(note);
+  if (level < 0) level = 0;
+  int v = (int)lrintf(kitVolume * (k.vel / 127.0f) * volScale[level]);
+  if (v != k.cc7) { kitSend(ch, 0xB0, 7, (uint8_t)v); k.cc7 = (int16_t)v; }
+  if (note != k.note) {
+    if (k.note >= 0) kitSend(ch, 0x80, (uint8_t)k.note, 0);
+    kitSend(ch, 0x90, (uint8_t)note, 127);
+    k.note = (int16_t)note;
+  }
+}
+
+static void endPart(int ch) {
+  KitVoice &k = kitVoices[ch];
+  if (k.note >= 0) kitSend(ch, 0x80, (uint8_t)k.note, 0);
+  k.part = nullptr;
+  giveBack(ch);
+}
+
+static void kitTick(int ch) {
+  KitVoice &k = kitVoices[ch];
+  if (++k.frame >= k.part->s[k.step].frames) {
+    k.frame = 0;
+    if (++k.step >= k.part->n) { endPart(ch); return; }
+  }
+  kitFrame(ch);
+}
+
+// A part starts on its voice, cutting short whatever the kit was playing there
+static void startPart(int ch, const Part *part, uint8_t vel, int transpose) {
+  KitVoice &k = kitVoices[ch];
+  if (k.part) { if (k.note >= 0) kitSend(ch, 0x80, (uint8_t)k.note, 0); }
+  else borrow(ch);
+  k = {part, 0, 0, vel, (int8_t)transpose, -1, -1, now + FRAME};
+  kitHold(ch);
+  kitFrame(ch);
+}
+
+static void stopKit() {
+  for (int ch = 0; ch < CHANNELS; ch++) if (kitVoices[ch].part) endPart(ch);
+}
+
+// The sound on a key of the kit's channel, and how far up it is played
+static const KitSound *kitSound(int key, int *transpose, bool *effect) {
+  *transpose = 0;
+  *effect = key >= FIRST_EFFECT;
+  if (*effect) {
+    int octave = (key - FIRST_EFFECT) / 12;
+    *transpose = 12 * (octave < 2 ? octave : 2);
+    return &EFFECTS[(key - FIRST_EFFECT) % 12];
+  }
+  while (key < FIRST_DRUM) key += 24;
+  return &DRUMS[key - FIRST_DRUM];
+}
+
+static void kitHit(uint8_t key, uint8_t vel) {
+  int transpose;
+  bool effect;
+  const KitSound *snd = kitSound(key, &transpose, &effect);
+  int engine = KIT_ENGINES[kitProgram][effect ? 1 : 0];
+  for (const Part &p : snd->p) {
+    if (!p.n) continue;
+    int ch = voiceChannel(engine, p.voice);
+    if (ch >= 0 && ch != kitCh && !(p.soft && kitVoices[ch].part)) startPart(ch, &p, vel, transpose);
+  }
+}
+
+static void controlChange(synth_src_t src, int ch, uint8_t num, uint8_t val, const uint8_t *bytes);
+
+static void setKitChannel(uint8_t val) {
+  int to = val == 0 ? -1 : (val > CHANNELS ? CHANNELS : val) - 1;
+  if (to == kitCh) return;
+  stopKit();
+  if (to >= 0) {                                       // what the player had going there stops: its note-offs will come to the kit
+    Chan &c = chans[to];
+    for (int i = 0; i < c.nSounds; i++) noteOff(SELF, to, c.sounds[i].out);
+    if (c.arpSounding) noteOff(SELF, to, c.arpOut);
+    silenceChannel(to);
+  }
+  kitCh = (int8_t)to;
+}
+
+static void kitIn(synth_src_t src, int ch, const uint8_t *b) {
+  switch (b[0] & 0xF0) {
+    case 0x90: if (b[2]) kitHit(b[1], b[2]); break;    // one-shot: note-offs don't matter
+    case 0xC0: kitProgram = b[1] < PERFORM_KIT_PROGRAMS ? b[1] : 0; break;
+    case 0xB0:
+      switch (b[1]) {
+        case 7: kitVolume = b[2]; break;
+        case 120: case 123: stopKit(); break;
+        case PERFORM_CC_SCALE: case PERFORM_CC_ROOT: case PERFORM_CC_TEMPO: case PERFORM_CC_KIT_CHANNEL:
+        case CHIPS_CC_NES_CHANNEL: case CHIPS_CC_GB_CHANNEL:
+          controlChange(src, ch, b[1], b[2], b);       // the ones for every channel work here too
+          break;
+      }
+      break;
+  }
+}
+
+// ================================================================== presets
+// A channel's settings: its instrument, the arpeggiator and chord, and the
+// player's CCs (0xFF: never set, the engine's own). Version 0 = empty.
+enum { P_VERSION, P_PROGRAM, P_ARP, P_RATE, P_OCTAVES, P_CHORD, P_CCS };
+static const uint8_t PRESET_VERSION = 1, UNSET = 0xFF;
+static const uint8_t PRESET_CCS[] = {1, 7, 10, 70, 75, 76, 78};   // at P_CCS on
+static uint8_t presets[PERFORM_PRESETS][PERFORM_PRESET_SIZE];
+
+// Saved presets, from the audio side to the control side, to go into flash
+struct Saved { uint8_t slot, data[PERFORM_PRESET_SIZE]; };
+static const uint32_t OUTLEN = 16;
+static Saved outbox[OUTLEN];
+static volatile uint32_t oHead, oTail;   // head: written by the audio side; tail: by the control side
+
+static int16_t *userField(Chan &c, uint8_t num) {
+  switch (num) {
+    case 1: return &c.user1;
+    case 10: return &c.user10;
+    case 70: return &c.user70;
+    case 75: return &c.user75;
+    case 76: return &c.user76;
+    case 78: return &c.user78;
+  }
+  return nullptr;
+}
+
+static void savePreset(int ch) {
+  Chan &c = chans[ch];
+  if (c.presetSlot < 0) return;
+  uint8_t *p = presets[c.presetSlot];
+  memset(p, 0, PERFORM_PRESET_SIZE);
+  p[P_VERSION] = PRESET_VERSION;
+  p[P_PROGRAM] = c.program;
+  p[P_ARP] = c.arpMode;
+  p[P_RATE] = c.rate;
+  p[P_OCTAVES] = c.octaves;
+  p[P_CHORD] = c.chord;
+  for (size_t i = 0; i < sizeof PRESET_CCS; i++) {
+    int16_t v = PRESET_CCS[i] == 7 ? c.user7 : *userField(c, PRESET_CCS[i]);
+    p[P_CCS + i] = v < 0 ? UNSET : (uint8_t)v;
+  }
+  uint32_t h = oHead;
+  if (h - oTail >= OUTLEN) return;                     // the control side has fallen behind: it stays saved until power-off
+  outbox[h % OUTLEN].slot = (uint8_t)c.presetSlot;
+  memcpy(outbox[h % OUTLEN].data, p, PERFORM_PRESET_SIZE);
+  __sync_synchronize();
+  oHead = h + 1;
+}
+
+static bool presetValid(const uint8_t *p) {
+  if (p[P_VERSION] != PRESET_VERSION || p[P_PROGRAM] >= PERFORM_INSTRUMENTS || p[P_ARP] >= NUM_ARP_MODES ||
+      p[P_RATE] >= NUM_RATES || p[P_OCTAVES] < 1 || p[P_OCTAVES] > 4 || p[P_CHORD] >= NUM_CHORDS)
+    return false;
+  for (size_t i = 0; i < sizeof PRESET_CCS; i++)
+    if (p[P_CCS + i] > 127 && p[P_CCS + i] != UNSET) return false;
+  return true;
+}
+
+static void recallPreset(int ch, const uint8_t *p) {
+  Chan &c = chans[ch];
+  setProgram(ch, p[P_PROGRAM]);
+  for (size_t i = 0; i < sizeof PRESET_CCS; i++) {
+    uint8_t num = PRESET_CCS[i], v = p[P_CCS + i];
+    if (num == 7) c.user7 = v == UNSET ? 127 : v;
+    else *userField(c, num) = v == UNSET ? -1 : v;
+    sendUserCC(ch, num, false);
+  }
+  bool moved = p[P_ARP] != c.arpMode || p[P_RATE] != c.rate;
+  c.arpMode = p[P_ARP];
+  c.rate = p[P_RATE];
+  c.octaves = p[P_OCTAVES];
+  c.chord = p[P_CHORD];
+  arpChanged(ch, moved);
+}
+
+static void programChange(int ch, uint8_t program) {
+  Chan &c = chans[ch];
+  if (program >= PERFORM_PRESET_FIRST && program < PERFORM_PRESET_FIRST + PERFORM_PRESETS) {
+    c.presetSlot = (int8_t)(program - PERFORM_PRESET_FIRST);
+    if (presetValid(presets[c.presetSlot])) recallPreset(ch, presets[c.presetSlot]);
+    return;                                            // an empty one keeps the settings, to be saved into it
+  }
+  setProgram(ch, program);                             // the preset stays chosen: saving goes on into it
+}
+
 // ================================================================== MIDI in
 static void controlChange(synth_src_t src, int ch, uint8_t num, uint8_t val, const uint8_t *bytes) {
   Chan &c = chans[ch];
@@ -637,6 +1031,19 @@ static void controlChange(synth_src_t src, int ch, uint8_t num, uint8_t val, con
     case PERFORM_CC_SCALE: scaleSel = zone(val, NUM_SCALES); scaleBits = bitsOf(scaleSel); return;
     case PERFORM_CC_ROOT: root = zone(val, 12); return;
     case PERFORM_CC_TEMPO: samplesPerClock = SR * 60.0 / ((val + 60) * PPQN); return;
+    case PERFORM_CC_KIT_CHANNEL: setKitChannel(val); return;
+    case PERFORM_CC_SAVE:
+      if (val >= 64 && !c.saveDown) savePreset(ch);
+      c.saveDown = val >= 64;
+      return;
+    case CHIPS_CC_NES_CHANNEL: case CHIPS_CC_GB_CHANNEL:
+      stopKit();                                       // the kit gives its voices back before they move
+      chips_midi(src, bytes, 3);
+      return;
+    case 1: case 77: c.user1 = val; break;
+    case 10: c.user10 = val; break;
+    case 76: c.user76 = val; break;
+    case 78: c.user78 = val; break;
     case 7:
       c.user7 = val;
       if (in.m[M_VOL].len) { c.sent7 = -1; applyMacros(ch); return; }
@@ -653,14 +1060,14 @@ static void controlChange(synth_src_t src, int ch, uint8_t num, uint8_t val, con
       silenceChannel(ch);
       break;
   }
-  chips_midi(src, bytes, 3);
+  toChips(src, bytes, 3);
 }
 
 static void pitchBend(synth_src_t src, int ch, const uint8_t *bytes) {
   Chan &c = chans[ch];
   c.userBend = (uint16_t)(bytes[1] | bytes[2] << 7);
   if (instrument(c).m[M_PITCH].len) applyMacros(ch);
-  else chips_midi(src, bytes, 3);
+  else toChips(src, bytes, 3);
 }
 
 static void midiIn(synth_src_t src, const uint8_t *b, int len) {
@@ -679,13 +1086,14 @@ static void midiIn(synth_src_t src, const uint8_t *b, int len) {
   int ch = b0 & 0x0F;
   int needed = (type == 0xC0 || type == 0xD0) ? 2 : 3;
   if (len < needed) return;
+  if (ch == kitCh) { kitIn(src, ch, b); return; }
   switch (type) {
     case 0x90: if (b[2]) keyDown(src, ch, b[1], b[2]); else keyUp(src, ch, b[1]); break;
     case 0x80: keyUp(src, ch, b[1]); break;
     case 0xB0: controlChange(src, ch, b[1], b[2], b); break;
-    case 0xC0: setProgram(ch, b[1]); break;
+    case 0xC0: programChange(ch, b[1]); break;
     case 0xE0: pitchBend(src, ch, b); break;
-    default: chips_midi(src, b, len); break;
+    default: toChips(src, b, len); break;
   }
 }
 
@@ -699,11 +1107,13 @@ static void knob(int k, int value) {
     if (k == SYNTH_KNOB_DUTY) c.user70 = asCC;
     if (k == SYNTH_KNOB_DECAY) c.user75 = asCC;
     if (c.program && k != SYNTH_KNOB_VIBRATO) holdInstrument(ch);
+    if (kitVoices[ch].part) kitHold(ch);              // the kit keeps its own envelope and duty
   }
 }
 
 static void allNotesOff() {
   for (int ch = 0; ch < CHANNELS; ch++) silenceChannel(ch);
+  stopKit();
   chips_all_notes_off();
 }
 
@@ -747,6 +1157,11 @@ static void timers() {
       if (c.frameAt <= now) c.frameAt = now + FRAME;   // left behind while it wasn't needed
       frameTick(ch);
     }
+    KitVoice &k = kitVoices[ch];
+    if (k.part && now >= k.frameAt) {
+      k.frameAt += FRAME;
+      kitTick(ch);
+    }
   }
 }
 
@@ -758,6 +1173,7 @@ static void findDue() {
     const Chan &c = chans[ch];
     if (c.gateOff && c.gateOff < d) d = c.gateOff;
     if (framed(c) && c.frameAt < d) d = c.frameAt;
+    if (kitVoices[ch].part && kitVoices[ch].frameAt < d) d = kitVoices[ch].frameAt;
   }
   due = d;
 }
@@ -794,13 +1210,37 @@ bool perform_midi_reset(synth_src_t src) { return push({Q_RESET, (uint8_t)src, 0
 bool perform_knob(int k, int value) { return push({Q_KNOB, (uint8_t)k, 0, {0, 0, 0}, (uint16_t)value}); }
 bool perform_all_notes_off(void) { return push({Q_ALL_OFF, 0, 0, {0, 0, 0}, 0}); }
 void perform_channels(uint8_t *nes, uint8_t *gb) { chips_channels(nes, gb); }
+uint8_t perform_kit_channel(void) { return (uint8_t)(kitCh + 1); }
+
+bool perform_preset_saved(int *slot, uint8_t *data) {
+  uint32_t t = oTail;
+  if (t == oHead) return false;
+  __sync_synchronize();
+  *slot = outbox[t % OUTLEN].slot;
+  memcpy(data, outbox[t % OUTLEN].data, PERFORM_PRESET_SIZE);
+  __sync_synchronize();
+  oTail = t + 1;
+  return true;
+}
 
 const char *perform_instrument_name(int program) {
   return program >= 0 && program < PERFORM_INSTRUMENTS ? INSTRUMENTS[program].name : nullptr;
 }
 
-void perform_init(bool duo, uint8_t nes_channel, uint8_t gb_channel) {
-  chips_init(duo, nes_channel, gb_channel);
+const char *perform_drum_name(int key) {
+  if (key < 0 || key > 127) return nullptr;
+  int transpose;
+  bool effect;
+  return kitSound(key, &transpose, &effect)->name;
+}
+
+void perform_preset_load(int slot, const uint8_t *data) {
+  if (slot >= 0 && slot < PERFORM_PRESETS && presetValid(data)) memcpy(presets[slot], data, PERFORM_PRESET_SIZE);
+}
+
+void perform_init(bool duo_mode, uint8_t nes_channel, uint8_t gb_channel, uint8_t kit_channel) {
+  chips_init(duo_mode, nes_channel, gb_channel);
+  duo = duo_mode;
   for (int l = 0; l < 16; l++) volScale[l] = sqrtf(l / 15.0f);
   for (int ch = 0; ch < CHANNELS; ch++) {
     Chan &c = chans[ch];
@@ -808,7 +1248,8 @@ void perform_init(bool duo, uint8_t nes_channel, uint8_t gb_channel) {
     c.rate = DEFAULT_RATE;
     c.octaves = 1;
     c.user7 = 127;
-    c.user70 = c.user75 = -1;
+    c.user1 = c.user10 = c.user70 = c.user75 = c.user76 = c.user78 = -1;
+    c.presetSlot = -1;
     c.userBend = 8192;
     c.sent7 = c.sent70 = -1;
     c.sentBend = -1;
@@ -823,4 +1264,11 @@ void perform_init(bool duo, uint8_t nes_channel, uint8_t gb_channel) {
   due = 0;
   qHead = 0;
   qTail = 0;
+  memset(kitVoices, 0, sizeof kitVoices);
+  kitCh = (int8_t)(kit_channel == 0 ? -1 : (kit_channel > CHANNELS ? CHANNELS : kit_channel) - 1);
+  kitProgram = 0;
+  kitVolume = 127;
+  memset(presets, 0, sizeof presets);
+  oHead = 0;
+  oTail = 0;
 }

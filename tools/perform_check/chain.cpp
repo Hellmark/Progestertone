@@ -5,6 +5,8 @@
 //                    arpeggiator, instruments and all, as the synth would play it
 //   demo OUT.wav [OUT.mid]
 //                    a tune using the arpeggiator, chords, the scale and instruments
+//   kit-demo OUT.wav [OUT.mid]
+//                    a tune with the kit's drums and sound effects, on both chips
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -60,7 +62,7 @@ static std::vector<int32_t> play(bool viaPerform, const std::vector<Timed> &ev, 
 }
 
 static std::vector<int32_t> runOnce(bool viaPerform, const std::vector<Timed> &ev, long total) {
-  if (viaPerform) perform_init(true, 1, 5); else chips_init(true, 1, 5);
+  if (viaPerform) perform_init(true, 1, 5, 10); else chips_init(true, 1, 5);
   std::vector<int32_t> out;
   long done = 0;
   for (const Timed &e : ev) {
@@ -115,6 +117,36 @@ static int checks() {
   a = play(true, plain, SR); b = play(true, pluck, SR);
   double ratio = rms(b, SR, 2 * SR) / rms(a, SR, 2 * SR);
   expect(ratio > 0.24 && ratio < 0.3, "Pluck holds at volume 4 of 15 (0.267 of a held note, by RMS)", ratio);
+
+  // ---- the kit sounds on both chips, and the voices it borrowed sound afterwards as they did before:
+  // its envelope, volume and duty are put back. (The noise and the wave carry on from where the
+  // kit left them, so this compares loudness, not samples. On the NES, the triangle stops where it
+  // is in its wave, and the mixer passes the noise louder or softer for it, as the chip does after
+  // any triangle note: so the NES noise is checked after drums without the triangle.)
+  std::vector<Timed> kit = {{0, {0xB0, 75, 30}}, {0, {0xB6, 70, 100}}, {0, {0x99, 36, 127}}, {0, {0x99, 62, 127}},
+                            {100, {0xC9, 1}}, {100, {0x99, 36, 127}}, {100, {0x99, 62, 127}}};
+  const std::vector<std::vector<Timed>> after = {
+    {{20000, {0x90, 69, 100}}}, {{20000, {0x92, 45, 100}}}, {{20000, {0x93, 40, 127}}},
+    {{20000, {0x94, 69, 100}}}, {{20000, {0x96, 57, 127}}}, {{20000, {0x97, 40, 127}}},
+  };
+  const char *voices[] = {"NES pulses", "NES triangle", "NES noise", "Game Boy pulses", "Game Boy wave", "Game Boy noise"};
+  std::vector<Timed> kitOnly = {{0, {0x99, 36, 127}}, {0, {0x99, 62, 127}}};
+  a = play(true, kitOnly, 12000);
+  double nesKit = rms(a, 0, 24000);
+  kitOnly.insert(kitOnly.begin(), {0, {0xC9, 1}});
+  a = play(true, kitOnly, 12000);
+  expect(nesKit > 0.05 && rms(a, 0, 24000) > 0.05, "a kick and a laser sound on the NES, and on the Game Boy (RMS)", std::min(nesKit, rms(a, 0, 24000)));
+  for (size_t i = 0; i < after.size(); i++) {
+    std::vector<Timed> plainRun = {{0, {0xB0, 75, 30}}, {0, {0xB6, 70, 100}}};
+    plainRun.insert(plainRun.end(), after[i].begin(), after[i].end());
+    std::vector<Timed> kitRun = kit;
+    if (i == 2) kitRun = {{0, {0x99, 42, 127}}, {0, {0x99, 67, 127}}};   // closed hat, shoot
+    kitRun.insert(kitRun.end(), after[i].begin(), after[i].end());
+    a = play(true, plainRun, 60000); b = play(true, kitRun, 60000);
+    double r = rms(b, 40000, 120000) / rms(a, 40000, 120000);
+    char what[96]; snprintf(what, sizeof what, "after the kit, a note on the %s is as loud as without it (ratio)", voices[i]);
+    expect(r > 0.95 && r < 1.05, what, r);
+  }
 
   // ---- cost: four arpeggios and four instruments running, against the chips alone
   std::vector<Timed> busy;
@@ -196,7 +228,68 @@ static int demo(const char *wav, const char *mid) {
   return mid && !writeMidi(mid, "Progestertone arpeggio demo", ev) ? 1 : 0;
 }
 
+// ---- the kit demo: C major, 120 bpm, Game Boy drums for four bars, then NES drums for four
+static int kitDemo(const char *wav, const char *mid) {
+  std::vector<Timed> ev;                      // times in ms
+  auto at = [&](long ms, std::initializer_list<int> b) { std::vector<uint8_t> m; for (int x : b) m.push_back((uint8_t)x); ev.push_back({ms, m}); };
+  auto note = [&](long ms, long len, int ch, int n, int vel) { at(ms, {0x90 | ch, n, vel}); at(ms + len, {0x80 | ch, n, 0}); };
+  auto hit = [&](long ms, int key, int vel) { note(ms, 50, 9, key, vel); };
+
+  at(0, {0xB0, CHIPS_CC_NES_CHANNEL, 1}); at(0, {0xB0, CHIPS_CC_GB_CHANNEL, 5}); at(0, {0xB0, PERFORM_CC_KIT_CHANNEL, 10});
+  at(0, {0xB0, PERFORM_CC_TEMPO, 60});                                         // 120 bpm
+  at(0, {0xC9, 1});                                                            // kit: all on the Game Boy
+  // Game Boy pulses: an arpeggio up over held chords, plucked, 25 %, a little left
+  at(0, {0xC4, 1}); at(0, {0xB4, 70, 32}); at(0, {0xB4, 10, 30});
+  at(0, {0xB4, PERFORM_CC_ARP_MODE, 22}); at(0, {0xB4, PERFORM_CC_ARP_OCTAVES, 32});
+  // NES pulses: the lead, Blip; Game Boy wave: a sine with vibrato, from bar 5
+  at(0, {0xC0, 4}); at(0, {0xB0, 70, 32});
+  at(0, {0xC6, 5}); at(0, {0xB6, 70, 64}); at(0, {0xB6, 10, 100});
+
+  const int roots[] = {48, 45, 41, 43};                         // C Am F G
+  const int chords[4][3] = {{60, 64, 67}, {57, 60, 64}, {53, 57, 60}, {55, 59, 62}};
+  for (int bar = 0; bar < 8; bar++) {
+    long b = bar * 2000L;
+    int c = bar % 4;
+    if (bar == 4) at(b, {0xC9, 0});                              // kit: all on the NES
+    for (int k = 0; k < 3; k++) note(b, 1990, 4, chords[c][k], 100);
+    for (int e = 0; e < 8; e++) note(b + e * 250, 230, 2, roots[c] + (e % 2 ? 12 : 0), 100);   // triangle bass
+    // drums: kick on 1, the and of 2, and 3; snare on 2 and 4; hats on the eighths; a tom fill every fourth bar
+    bool fill = bar % 4 == 3;
+    for (long t : {0L, 750L, 1000L}) hit(b + t, 36, 127);
+    if (bar % 4 == 0) hit(b, 49, 110);
+    hit(b + 500, 38, 120);
+    if (!fill) hit(b + 1500, 38, 120);
+    for (int e = 0; e < 8; e++) if (!(fill && e >= 6) && !(bar % 4 == 0 && e == 0)) hit(b + e * 250 + 1, e == 7 && bar % 2 ? 46 : 42, e % 2 ? 70 : 100);
+    if (fill) { hit(b + 1500, 50, 120); hit(b + 1625, 48, 120); hit(b + 1750, 45, 120); hit(b + 1875, 43, 127); }
+  }
+  // the lead, bars 3-4 and 7-8
+  const int lead[][3] = {{76, 0, 500}, {79, 500, 250}, {81, 750, 250}, {79, 1000, 500}, {76, 1500, 500},
+                         {77, 2000, 500}, {76, 2500, 250}, {74, 2750, 250}, {72, 3000, 1000}};
+  for (long start : {4000L, 12000L}) for (auto &l : lead) note(start + l[1], l[2] - 20, 0, l[0], 110);
+  // the wave's tune over the NES drums
+  const int wave[][3] = {{67, 0, 1500}, {69, 2000, 1500}, {65, 4000, 1500}, {67, 6000, 1900}};
+  for (auto &w : wave) note(8000 + w[1], w[2], 6, w[0], 127);
+  // sound effects on the kit's top keys: Game Boy pulses first, then the NES's
+  hit(3250, 60, 120);                                            // coin
+  hit(4500, 61, 110);                                            // jump
+  hit(9000, 63, 110);                                            // power up
+  hit(11250, 62, 120);                                           // laser
+  // the end: a crash, the fanfare, and the chord held
+  hit(16000, 49, 127); hit(16000, 36, 127); hit(16000, 64, 120);
+  for (int k = 0; k < 3; k++) note(16000, 2500, 4, chords[0][k], 100);
+  note(16000, 2500, 2, 36, 100);
+
+  std::stable_sort(ev.begin(), ev.end(), [](const Timed &x, const Timed &y) { return x.at < y.at; });
+  std::vector<Timed> samples = ev;
+  for (Timed &t : samples) t.at = t.at * SR / 1000;
+  std::vector<int16_t> out;
+  toPcm(play(true, samples, 20 * SR), out);
+  if (!writeWav(wav, out, SR)) return 1;
+  return mid && !writeMidi(mid, "Progestertone kit demo", ev) ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc > 2 && !strcmp(argv[1], "kit-demo")) return kitDemo(argv[2], argc > 3 ? argv[3] : nullptr);
   if (argc > 3 && !strcmp(argv[1], "play")) return playFile(argv[2], argv[3]);
   if (argc > 2 && !strcmp(argv[1], "demo")) return demo(argv[2], argc > 3 ? argv[3] : nullptr);
   return checks();

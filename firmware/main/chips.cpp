@@ -67,15 +67,17 @@ void chips_all_notes_off(void) {
   gb_all_notes_off();
 }
 
-// The CC values that give each engine's power-on settings (nes_synth's and gb_synth's init)
-static uint8_t nesDefault(uint8_t cc) { return cc == 70 ? 64 : cc == 75 ? 64 : 127; }       // duty 2, decay 8
+// The CC values that give each engine's power-on settings (nes_synth's and gb_synth's init).
+// Vibrato rate: 53 is 5.01 Hz, the nearest to the engines' 5.
+static uint8_t commonDefault(uint8_t cc) { return cc == 1 ? 0 : cc == 76 ? 53 : cc == 10 || cc == 78 ? 64 : 127; }
+static uint8_t nesDefault(uint8_t cc) { return cc == 70 ? 64 : cc == 75 ? 64 : commonDefault(cc); }   // duty 2, decay 8
 static uint8_t gbDefault(uint8_t cc, uint8_t voice) {
   if (cc == 70) return voice == 2 ? 0 : 64;                                                // wave: shape 0; pulses: duty 2
-  return cc == 75 ? 16 : 127;                                                              // decay 1
+  return cc == 75 ? 16 : commonDefault(cc);                                                // decay 1
 }
 
 void chips_default_cc(synth_src_t src, uint8_t channel, uint8_t cc) {
-  if (cc != 7 && cc != 70 && cc != 75) return;
+  if (cc != 1 && cc != 7 && cc != 10 && cc != 70 && cc != 75 && cc != 76 && cc != 78) return;
   if (nesBase != NONE && channel >= nesBase && channel <= nesBase + 3) {
     uint8_t m[3] = {(uint8_t)(0xB0 | (channel - nesBase)), cc, nesDefault(cc)};
     synth_midi(src, m, 3);

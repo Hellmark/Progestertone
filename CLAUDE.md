@@ -38,13 +38,29 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   queue (perform_midi/_knob/_midi_reset/_all_notes_off return false when full; main.c retries), perform_render drains
   it before each sample, so arp steps and macro frames are sample-exact and only the audio task touches the engines.
   Timers are skipped until the next due sample (`findDue`). Leaving an instrument restores the player's CC7/70/75/bend,
-  or `chips_default_cc` (each engine's power-on value: NES and GB decay differ).
+  or `chips_default_cc` (each engine's power-on value: NES and GB decay differ; also handles CC1/10/76/78).
+- Kit (perform.cpp, "the kit"): channel 10 by default (CC111, kept in NVS "kit_ch"; menuconfig default). Keys 35-59 GM
+  drums (lower keys +24), 60-71 effects (+1/+2 octaves above). Kit PC 0-3 = which engine plays drums/effects. A sound
+  is 1-2 Parts, each frame steps {note, level, frames, slide, fade} on one voice: level as CC7 (kit CC7 x velocity x
+  sqrt(level/15)), notes only on change (so noise runs on and the triangle keeps its phase). While a part plays, its
+  MIDI channel is `borrowed`: every perform output to it goes through `toChips` and is dropped; `giveBack` resends the
+  CCs the kit touched (7/75/70/1/78, bend; 10/76 if the player set them) via `sendUserCC(force)` and re-sounds held
+  notes. `soft` parts (kick/tom noise click, snare triangle) only play on a free voice. CC102/103 and all notes off end
+  the kit first. Drums on NES borrow the triangle, so an NES bass cuts on kicks (authentic); the NES mixer makes the
+  noise louder or softer depending on where the halted triangle stopped (chip behavior, so the chain check uses
+  noise-only hits for the NES noise).
+- Presets: programs 16-31 per channel; 16 bytes each (version 1, instrument, arp mode/rate/octaves, chord, CC1/7/10/70/
+  75/76/78, 0xFF = never set). An empty one keeps the settings; CC112 rising to >=64 saves into the channel's last
+  chosen preset (instrument PCs keep the slot). Saves go audio -> control through an SPSC outbox
+  (`perform_preset_saved`); main.c writes the whole table as one NVS blob ("presets") at once and flashes the LED
+  green (`panel_flash_saved`); `perform_preset_load` at boot checks each one.
 - `tools/perform_check/check.sh`: logic checks against `spy_chips.cpp` (records what reaches the chips with sample
   times), then chain checks with the real chips (nothing set = bit-identical to chips alone; restore after
-  instruments). `check.sh demo out.wav [out.mid]`, `check.sh play in.mid out.wav` (any MIDI file through the whole
-  chain). Engines can only init once per process (the audio side keeps trigger counts), so the chain tool forks a child
+  instruments; kit sounds and the voices sound the same afterwards). `check.sh demo|kit-demo out.wav [out.mid]`,
+  `check.sh play in.mid out.wav` (any MIDI file through the whole chain). Engines can only init once per process (the audio side keeps trigger counts), so the chain tool forks a child
   per render. `tools/common/smf.h`: WAV and MIDI file read/write for the tools.
-- `examples/`: chip-demo and arp-demo as .mid (sets CC102/103 first) and .flac. Regenerate after sound changes.
+- `examples/`: chip-demo, arp-demo and kit-demo as .mid (sets CC102/103 first, kit-demo CC111) and .flac. Regenerate
+  after sound changes.
 - `main/usb_device.c`: esp_tinyusb 3.x device with our own descriptors (VID 0x303A, PID 0x4008, IAD/MISC class):
   TinyUSB's MIDI class plus The_SynthNES's UAC1 sound input (`usb_audio.cpp`) ported as an app class driver
   (`usbd_app_driver_get_cb`), descriptor byte for byte. The audio task pushes every sample into an SPSC ring; the
@@ -68,11 +84,12 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
 
 ## Decisions
 - A live-play instrument, not a groovebox: no sequencer (sequence from a DAW or phone app). On top of the engines, in
-  this order: instrument macros + arpeggiator (MIDI clock sync) + chord-per-key/scale (done: perform.cpp); drum kit,
-  SFX, presets; controls from the connected keyboard (default CC map, knob learn, host-mode auto-detect by product
+  this order: instrument macros + arpeggiator (MIDI clock sync) + chord-per-key/scale, then drum kit, SFX, presets
+  (both done: perform.cpp); controls from the connected keyboard (default CC map, knob learn, host-mode auto-detect by product
   name); optional daughter-board panels (SSD1306 + KY-040 encoders + buttons, or pots; GC9A01 later).
-- Arp, chord and instrument settings are per MIDI channel; scale, root and tempo are global. None are saved yet
-  (presets come with step 3). Program numbers past the last instrument mean none.
+- Arp, chord and instrument settings are per MIDI channel; scale, root and tempo are global. Only user presets
+  (programs 16-31, saved with CC112) and the engine/kit channels are kept in flash; everything else is power-on at
+  power-on. Programs 9-15 and past 31 mean no instrument. Kit sounds are one-shot (note-offs ignored).
 - Two engines on four channels each, moved by one CC per engine (not per voice). Same channels = layered.
 - ESP32-S3 over the original ESP32: native USB (USB MIDI, USB sound input, USB host) beats Classic Bluetooth headphones.
 - USB: both device (USB MIDI + USB Audio Class sound input, as The_SynthNES) and host (keyboard such as the MPK Mini IV
@@ -82,6 +99,17 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   The carrier board should switch VBUS with a second pole of the mode switch.
 
 ## Next
-1. Drum kit (noise and triangle drums on keys), SFX, presets (saved settings per channel).
-2. Hardware bring-up: USB device (MIDI + sound input in a DAW) and host (MPK Mini IV), BLE, TRS.
-3. A 50 x 70 mm board for milling (rules as The_SynthNES's board), dev board antenna kept clear; then a case.
+1. Keyboard controls: default CC map, knob learn, host-mode auto-detect (MPK Mini IV, SMK25/37) by product name.
+2. Panel daughter boards: SSD1306 + KY-040 encoders + buttons, or pots; GC9A01 later. A panel menu could add preset
+   "save as" (now only: choose an empty preset or the current one, then CC112).
+3. Hardware bring-up: USB device (MIDI + sound input in a DAW) and host (MPK Mini IV), BLE, TRS. Listen for audio
+   glitches when NVS writes (preset save, channel save): flash writes stall the cache, and core 1 may run flash code.
+4. A 50 x 70 mm board for milling (rules as The_SynthNES's board), dev board antenna kept clear; then a case.
+
+## Later (open choices the user asked to keep, 2026-12-12)
+- CC104-112 are placeholder numbers; step 1 (keyboard controls) may remap them.
+- Programs past 8 (and 9-15) mean no instrument; 16-31 are user presets. Fine for now, revisit if built-in presets come.
+- Power-on state: only presets and channels are kept; restoring the last playing state at power-on is undecided.
+- NES pulse arpeggio steps are note-off + note-on, which resets the pulse sequencer ($4003 behavior) and may buzz
+  faintly at frame rates. A small nes_synth.cpp hook (pitch change without the reset) would smooth it and keep
+  engine_check identical; the user decides after listening on hardware.

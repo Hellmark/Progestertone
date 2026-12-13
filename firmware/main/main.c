@@ -3,7 +3,8 @@
  *   TRS jack (H11L1) --\
  *   BLE MIDI ----------+--> queue --> MIDI task (core 0) --> perform's queue --> audio task (core 1) --> I2S --> PCM5102A
  *   USB MIDI ----------/    (it also reads the knobs           perform: arpeggiator,  \
- *   (computer or keyboard)   and the USB switch)               chords, instruments     +--> USB sound input
+ *   (computer or keyboard)   and the USB switch, and           chords, instruments,    +--> USB sound input
+ *                            keeps settings in flash)          kit, presets
  *                                                              chips: NES + Game Boy
  *
  * Each MIDI source only puts its messages on the queue, and the MIDI task
@@ -18,6 +19,7 @@
  * the other mode. */
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -41,8 +43,9 @@
 #define MIDI_TASK_CORE     0
 #define POLL_MS            5 /* knobs, the switch, the BLE and USB connections */
 #define SWITCH_SETTLE_POLLS 20 /* the USB switch must sit in its new place 100 ms */
-#define SAVE_AFTER_MS      2000 /* engine channels are saved once they have stopped changing */
+#define SAVE_AFTER_MS      2000 /* engine and kit channels are saved once they have stopped changing */
 #define NVS_NAMESPACE      "chips"
+#define NVS_PRESETS        "presets" /* one blob: every user preset */
 
 #ifndef CONFIG_PROGESTERTONE_DUO_MODE
 #define CONFIG_PROGESTERTONE_DUO_MODE 0
@@ -166,12 +169,13 @@ static void usb_switch_poll(void)
 #endif
 }
 
-/* ---- the engines' MIDI channels, kept in flash ---- */
+/* ---- the engines' and the kit's MIDI channels, kept in flash ---- */
 
-static void channels_load(uint8_t *nes, uint8_t *gb)
+static void channels_load(uint8_t *nes, uint8_t *gb, uint8_t *kit)
 {
     *nes = CONFIG_PROGESTERTONE_NES_CHANNEL;
     *gb = CONFIG_PROGESTERTONE_GB_CHANNEL;
+    *kit = CONFIG_PROGESTERTONE_KIT_CHANNEL;
     nvs_handle_t h;
     if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
         return; /* never saved: the menuconfig settings */
@@ -183,10 +187,13 @@ static void channels_load(uint8_t *nes, uint8_t *gb)
     if (nvs_get_u8(h, "gb_ch", &v) == ESP_OK && v <= CHIPS_MAX_CHANNEL) {
         *gb = v;
     }
+    if (nvs_get_u8(h, "kit_ch", &v) == ESP_OK && v <= 16) {
+        *kit = v;
+    }
     nvs_close(h);
 }
 
-static void channels_save(uint8_t nes, uint8_t gb)
+static void channels_save(uint8_t nes, uint8_t gb, uint8_t kit)
 {
     nvs_handle_t h;
     esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h);
@@ -194,6 +201,9 @@ static void channels_save(uint8_t nes, uint8_t gb)
         err = nvs_set_u8(h, "nes_ch", nes);
         if (err == ESP_OK) {
             err = nvs_set_u8(h, "gb_ch", gb);
+        }
+        if (err == ESP_OK) {
+            err = nvs_set_u8(h, "kit_ch", kit);
         }
         if (err == ESP_OK) {
             err = nvs_commit(h);
@@ -205,43 +215,101 @@ static void channels_save(uint8_t nes, uint8_t gb)
     }
 }
 
-static void log_channels(uint8_t nes, uint8_t gb)
+static void log_channels(uint8_t nes, uint8_t gb, uint8_t kit)
 {
-    char n[16] = "off", g[16] = "off";
+    char n[16] = "off", g[16] = "off", k[8] = "none";
     if (nes) {
         snprintf(n, sizeof(n), "%d-%d", nes, nes + 3);
     }
     if (gb) {
         snprintf(g, sizeof(g), "%d-%d", gb, gb + 3);
     }
-    ESP_LOGI(TAG, "MIDI channels: NES %s, Game Boy %s", n, g);
+    if (kit) {
+        snprintf(k, sizeof(k), "%d", kit);
+    }
+    ESP_LOGI(TAG, "MIDI channels: NES %s, Game Boy %s, kit %s", n, g, k);
 }
 
-/* Saves the channels a while after CC102/CC103 last moved them, so a knob
- * turned through the values writes the flash once, not at every step. */
+/* Saves the channels a while after CC102, CC103 or CC111 last moved them,
+ * so a knob turned through the values writes the flash once, not at every
+ * step. */
 static void channels_poll(void)
 {
-    static uint8_t seen_nes, seen_gb, saved_nes, saved_gb;
+    static uint8_t seen[3], saved[3];
     static bool started;
     static TickType_t changed_at;
-    uint8_t nes, gb;
-    perform_channels(&nes, &gb);
+    uint8_t now[3];
+    perform_channels(&now[0], &now[1]);
+    now[2] = perform_kit_channel();
     if (!started) {
         started = true;
-        seen_nes = saved_nes = nes;
-        seen_gb = saved_gb = gb;
+        memcpy(seen, now, sizeof(now));
+        memcpy(saved, now, sizeof(now));
         return;
     }
-    if (nes != seen_nes || gb != seen_gb) {
-        seen_nes = nes;
-        seen_gb = gb;
+    if (memcmp(now, seen, sizeof(now)) != 0) {
+        memcpy(seen, now, sizeof(now));
         changed_at = xTaskGetTickCount();
-        log_channels(nes, gb);
-    } else if ((nes != saved_nes || gb != saved_gb) &&
+        log_channels(now[0], now[1], now[2]);
+    } else if (memcmp(now, saved, sizeof(now)) != 0 &&
                xTaskGetTickCount() - changed_at >= pdMS_TO_TICKS(SAVE_AFTER_MS)) {
-        channels_save(nes, gb);
-        saved_nes = nes;
-        saved_gb = gb;
+        channels_save(now[0], now[1], now[2]);
+        memcpy(saved, now, sizeof(now));
+    }
+}
+
+/* ---- user presets, kept in flash ---- */
+
+static uint8_t s_presets[PERFORM_PRESETS][PERFORM_PRESET_SIZE]; /* as in flash */
+
+static void presets_load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    size_t size = sizeof(s_presets);
+    if (nvs_get_blob(h, NVS_PRESETS, s_presets, &size) == ESP_OK && size == sizeof(s_presets)) {
+        int n = 0;
+        for (int i = 0; i < PERFORM_PRESETS; i++) {
+            perform_preset_load(i, s_presets[i]); /* it checks each one */
+            n += s_presets[i][0] != 0;
+        }
+        ESP_LOGI(TAG, "%d user preset(s)", n);
+    } else {
+        memset(s_presets, 0, sizeof(s_presets));
+    }
+    nvs_close(h);
+}
+
+/* A preset the player saved (CC112) goes into flash at once: it was asked
+ * for, and happens seldom. */
+static void presets_poll(void)
+{
+    int slot;
+    uint8_t data[PERFORM_PRESET_SIZE];
+    bool changed = false;
+    while (perform_preset_saved(&slot, data)) {
+        memcpy(s_presets[slot], data, PERFORM_PRESET_SIZE);
+        changed = true;
+        ESP_LOGI(TAG, "preset %d saved (program %d)", slot + 1, slot + PERFORM_PRESET_FIRST);
+    }
+    if (!changed) {
+        return;
+    }
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = nvs_set_blob(h, NVS_PRESETS, s_presets, sizeof(s_presets));
+        if (err == ESP_OK) {
+            err = nvs_commit(h);
+        }
+        nvs_close(h);
+    }
+    if (err == ESP_OK) {
+        panel_flash_saved();
+    } else {
+        ESP_LOGW(TAG, "could not save the presets: %s", esp_err_to_name(err));
     }
 }
 
@@ -289,6 +357,7 @@ static void midi_task(void *arg)
         usb_was_attached = usb_now;
         usb_switch_poll();
         channels_poll();
+        presets_poll();
 
         if (s_dropped != dropped_reported) {
             dropped_reported = s_dropped;
@@ -314,10 +383,11 @@ void app_main(void)
     s_queue = xQueueCreate(MIDI_QUEUE_LEN, sizeof(midi_msg_t));
     ESP_ERROR_CHECK(s_queue ? ESP_OK : ESP_ERR_NO_MEM);
 
-    uint8_t nes_ch, gb_ch;
-    channels_load(&nes_ch, &gb_ch);
-    perform_init(CONFIG_PROGESTERTONE_DUO_MODE, nes_ch, gb_ch);
-    log_channels(nes_ch, gb_ch);
+    uint8_t nes_ch, gb_ch, kit_ch;
+    channels_load(&nes_ch, &gb_ch, &kit_ch);
+    perform_init(CONFIG_PROGESTERTONE_DUO_MODE, nes_ch, gb_ch, kit_ch);
+    presets_load();
+    log_channels(nes_ch, gb_ch, kit_ch);
     ESP_ERROR_CHECK(audio_out_start(CONFIG_PROGESTERTONE_I2S_BCK_GPIO, CONFIG_PROGESTERTONE_I2S_LCK_GPIO,
                                     CONFIG_PROGESTERTONE_I2S_DIN_GPIO));
 #if CONFIG_PROGESTERTONE_KNOBS

@@ -1,6 +1,7 @@
 // PC checks for the perform layer's MIDI logic (firmware/main/perform.cpp), against a stand-in for
 // the chips that records what reaches it and when: pass-through, sustain pedal, scale, chords,
-// the arpeggiator on the internal clock and on MIDI clock, instruments and their macros.
+// the arpeggiator on the internal clock and on MIDI clock, instruments and their macros, the kit
+// of drums and effects, and presets.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -58,7 +59,7 @@ static std::vector<int> ccValues(int ch, int num, long from = 0) {
 }
 static std::string list(const std::vector<int> &v) { std::string s; for (int x : v) s += std::to_string(x) + " "; return s; }
 
-static void fresh() { perform_init(true, 1, 5); spy_clear(); }
+static void fresh() { perform_init(true, 1, 5, 10); spy_clear(); }
 
 int main() {
   // ---- pass-through: with nothing set, what comes in goes out as it came, from the same source
@@ -74,6 +75,9 @@ int main() {
   in({0xF8}); in({0xFA});
   spy_clear(); step();
   expect(spy.empty(), "CC104-110, Program Change and clock are not passed on");
+  in({0xB0, PERFORM_CC_SAVE, 127}); in({0xB0, PERFORM_CC_KIT_CHANNEL, 10});
+  step();
+  expect(spy.empty(), "nor CC111 and CC112");
 
   // ---- sustain pedal
   fresh();
@@ -253,6 +257,115 @@ int main() {
   expect(notes().empty(), "all notes off stops a latched arpeggio for good");
   in({0x90, 60, 100}); in({0xB0, 123, 0}); step(); spy_clear(); run(20000);
   expect(notes().empty(), "CC123 stops the channel's arpeggio");
+
+  // ---- the kit, on channel 10: drums on the triangle and noise, effects on the pulses
+  auto onsOn = [](int ch, long t0) {
+    std::string s;
+    for (const Note &n : notes(t0)) if (n.on && n.ch == ch) s += std::to_string(n.note) + "@" + std::to_string(n.at - t0) + " ";
+    return s;
+  };
+  auto wasDefaulted = [](int ch, int num) {
+    for (const SpyEvent &e : spy) if (e.kind == SpyEvent::DEFAULT_CC && e.b[0] == ch && e.b[1] == num) return true;
+    return false;
+  };
+  fresh();
+  in({0x99, 36, 127}); run(12 * FRAME);
+  expect(onsOn(2, 0) == "52@0 46@800 41@1600 37@2400 34@3200 32@4800 ", "kick: the triangle drops a note a frame", onsOn(2, 0));
+  expect(onsOn(3, 0) == "47@0 " && ccValues(3, 7).size() && ccValues(3, 7)[0] == 98, "kick: a click of noise at level 9", onsOn(3, 0));
+  expect(list(ccValues(2, 75)) == "127 " && list(ccValues(2, 1)) == "0 ", "the kit holds its voice's envelope at full, vibrato off");
+  v = notes();
+  bool ended = !v.back().on && v.back().ch == 2 && v.back().note == 32 && v.back().at == 8000;
+  expect(ended && wasDefaulted(2, 75) && wasDefaulted(3, 75) && wasDefaulted(3, 70), "when it ends, the voices get the player's settings back (here the engines' own)", show(v));
+  expect(ccValues(9, 7).empty() && onsOn(9, 0).empty(), "nothing on the kit's own channel reaches the chips");
+
+  fresh();
+  in({0x99, 42, 127}); run(4 * FRAME); in({0x99, 42, 64}); run(4 * FRAME);
+  expect(list(ccValues(3, 7)) == "104 98 93 127 52 50 47 127 ", "closed hat: the level falls a step a frame, velocity scales it", list(ccValues(3, 7)));
+  in({0xB9, 7, 64}); in({0x99, 42, 127}); run(4 * FRAME);
+  expect(ccValues(3, 7)[8] == 52, "CC7 on the kit's channel is the kit's volume", list(ccValues(3, 7)));
+
+  fresh();
+  in({0x99, 49, 127}); run(FRAME); in({0x99, 36, 127}); in({0x99, 38, 127}); run(FRAME);
+  expect(onsOn(3, 0) == "50@0 47@800 ", "a kick's click doesn't cut a crash short; a snare does", onsOn(3, 0));
+  expect(onsOn(2, 0) == "52@800 ", "and a snare's thump doesn't cut the kick", onsOn(2, 0));
+  fresh();
+  in({0x92, 45, 100}); in({0x99, 36, 127}); step(); in({0x92, 48, 100}); run(12 * FRAME);
+  v = notes();
+  std::string tri;
+  for (const Note &n : v) if (n.ch == 2) tri += std::string(n.on ? "on " : "off ") + std::to_string(n.note) + "@" + std::to_string(n.at) + " ";
+  expect(tri == "on 45@0 off 45@0 on 52@0 off 52@800 on 46@800 off 46@1600 on 41@1600 off 41@2400 on 37@2400 off 37@3200 on 34@3200 "
+                "off 34@4800 on 32@4800 off 32@8000 on 45@8000 on 48@8000 ",
+         "the kick borrows the triangle: the bass stops, keys played meanwhile wait, and all come back after", tri);
+
+  fresh();
+  in({0xC9, 1}); in({0x99, 38, 127}); run(2 * FRAME);
+  expect(onsOn(6, 0) == "55@0 50@800 " && onsOn(7, 0) == "47@0 " && onsOn(2, 0).empty(), "kit program 1: the drums play on the Game Boy's wave and noise", onsOn(6, 0));
+  expect(list(ccValues(6, 70)) == "64 ", "and the wave plays a sine for them");
+
+  fresh();
+  in({0x99, 60, 127}); run(6 * FRAME); in({0x99, 72, 127}); run(6 * FRAME);
+  expect(onsOn(0, 0) == "81@0 88@3200 93@4800 100@8000 ", "coin on the pulses, and an octave up one octave higher", onsOn(0, 0));
+  perform_init(false, 1, 5, 10); spy_clear();
+  in({0x99, 62, 127}); run(2 * FRAME);
+  expect(onsOn(1, 0) == "96@0 93@800 " && onsOn(0, 0).empty(), "with duo mode off, effects play on pulse 2", onsOn(1, 0));
+
+  fresh();
+  in({0xB0, PERFORM_CC_KIT_CHANNEL, 0}); in({0x99, 36, 100}); step();
+  expect(spy.size() == 1 && spy[0].b[0] == 0x99, "CC111 0: no kit, channel 10 passes through");
+  in({0xB3, PERFORM_CC_KIT_CHANNEL, 12}); spy_clear(); long tk = spy_now(); in({0x9B, 42, 127}); in({0x99, 42, 127}); step();
+  expect(onsOn(3, tk) == "50@0 " && notes().size() == 2 && notes()[1].ch == 9, "CC111 12 on any channel: the kit moves to 12, 10 plays as before", show(notes()));
+  in({0x90, 60, 100}); run(4 * FRAME); spy_clear(); in({0xB0, PERFORM_CC_KIT_CHANNEL, 1}); step();
+  v = notes();
+  expect(v.size() == 1 && !v[0].on && v[0].note == 60 && v[0].ch == 0, "a channel becoming the kit's lets its notes go first", show(v));
+
+  fresh();
+  in({0x99, 49, 127}); run(FRAME); spy_clear();
+  in({0xB0, CHIPS_CC_NES_CHANNEL, 9}); step();
+  bool before = spy.size() > 2 && spy.back().b[1] == CHIPS_CC_NES_CHANNEL && list(ccValues(3, 7)) == "127 ";
+  expect(before, "moving an engine ends the kit's sounds and gives the voices back first");
+  fresh();
+  in({0x99, 49, 127}); run(FRAME); perform_all_notes_off(); step(); spy_clear(); run(20 * FRAME);
+  expect(spy.empty(), "all notes off stops the kit for good");
+  fresh();
+  in({0x99, 49, 127}); run(FRAME); spy_clear();
+  perform_knob(SYNTH_KNOB_DECAY, 1000); step();
+  expect(spy[0].kind == SpyEvent::KNOB && list(ccValues(3, 75)) == "127 ", "the decay knob doesn't reach a sounding kit voice");
+  bool namesOk = !strcmp(perform_drum_name(36), "Kick") && !strcmp(perform_drum_name(48), "High mid tom") &&
+                 !strcmp(perform_drum_name(24), "High mid tom") && !strcmp(perform_drum_name(60), "Coin") && !strcmp(perform_drum_name(74), "Laser");
+  expect(namesOk, "kit names: General MIDI drums, lower keys two octaves up, effects every octave");
+
+  // ---- presets: programs 16-31
+  fresh();
+  in({0xC0, 1}); in({0xB0, 70, 32}); in({0xB0, 75, 100}); in({0xB0, PERFORM_CC_ARP_MODE, z(1, 6)}); in({0xB0, PERFORM_CC_CHORD, z(2, 14)});
+  in({0xB0, PERFORM_CC_SAVE, 127}); step();
+  int slot; uint8_t saved[PERFORM_PRESET_SIZE];
+  expect(!perform_preset_saved(&slot, saved), "CC112 saves nothing until a preset has been chosen");
+  spy_clear();
+  in({0xB0, PERFORM_CC_SAVE, 0}); in({0xC0, 16}); step();
+  expect(spy.empty(), "an empty preset keeps the settings as they are");
+  in({0xB0, PERFORM_CC_SAVE, 127}); in({0xB0, PERFORM_CC_SAVE, 127}); step();
+  const uint8_t want[PERFORM_PRESET_SIZE] = {1, 1, 1, 3, 1, 2, 0xFF, 127, 0xFF, 32, 100, 0xFF, 0xFF, 0, 0, 0};
+  bool got = perform_preset_saved(&slot, saved);
+  expect(got && slot == 0 && !memcmp(saved, want, sizeof want), "CC112 saves the channel's settings into it, for the flash");
+  expect(!perform_preset_saved(&slot, saved), "held down, it saves once");
+  in({0xC0, 2}); in({0xB0, PERFORM_CC_SAVE, 0}); in({0xB0, PERFORM_CC_SAVE, 127}); step();
+  expect(perform_preset_saved(&slot, saved) && slot == 0 && saved[1] == 2, "choosing an instrument keeps the preset chosen: saving again changes it");
+
+  fresh();
+  perform_preset_load(3, want);
+  uint8_t bad[PERFORM_PRESET_SIZE] = {1, 40};
+  perform_preset_load(4, bad);
+  in({0xC4, 19}); step();
+  expect(list(ccValues(4, 70)) == "32 " && list(ccValues(4, 75)) == "127 ", "program 19 on channel 5: preset 4 from the flash (Pluck, duty 12.5 %)",
+         list(ccValues(4, 70)) + "| " + list(ccValues(4, 75)));
+  spy_clear(); long tq = spy_now(); in({0x94, 60, 100}); run(6000 + 10);
+  expect(ons(notes(), tq) == "60@0 63@6000 ", "and its arpeggio on a minor chord", ons(notes(), tq));
+  in({0x84, 60, 0}); run(6000); spy_clear();
+  in({0xC4, 20}); step();
+  expect(spy.empty(), "a preset with bad data is left empty");
+  in({0xC4, 0}); step(); spy_clear();
+  in({0xC4, 19}); in({0x94, 60, 100}); step();
+  expect(!ccValues(4, 7).empty() && list(ccValues(4, 75)) == "127 ", "chosen again later, it comes back", list(ccValues(4, 75)));
 
   printf(fails ? "%d FAILED\n" : "all logic checks passed\n", fails);
   return fails;

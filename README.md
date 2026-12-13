@@ -48,6 +48,7 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). The BLE MIDI, the TRS MIDI input an
 | NES sound engine to the PCM5102A over I2S | Written, builds. Renders the same samples as The_SynthNES on a PC. |
 | Game Boy sound engine, mixed with the NES in stereo | Written, builds. Checked on a PC: pitch, shapes, sweep, noise, panning, channel CCs. |
 | Arpeggiator (with MIDI clock), chords, scale, sustain pedal, instruments | Written, builds. Checked on a PC: note order and timing, clock sync, macros, and no change to the sound with nothing set. |
+| Drum and sound-effect kit, presets kept in flash | Written, builds. Checked on a PC: what each hit plays and when, the chips' voices given back afterwards, presets saved and recalled. |
 | TRS MIDI in (H11L1) | Written, builds |
 | BLE MIDI in, advertised as "Progestertone" | Written, builds |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
@@ -87,6 +88,7 @@ PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on L
 | Each engine's first channel plays both pulses (duo mode) | On |
 | NES engine: first MIDI channel | 1 (0 = off); CC102 changes it while playing |
 | Game Boy engine: first MIDI channel | 5 (0 = off); CC103 changes it while playing |
+| Drum and sound-effect kit: MIDI channel | 10 (0 = none); CC111 changes it while playing |
 | DAC and MIDI-in pins | As in the table above |
 | USB mode switch GPIO | 8; −1 for no switch |
 | USB mode with no switch | Device for a computer (only shown when the switch GPIO is −1) |
@@ -135,7 +137,7 @@ Like a real Game Boy, notes starting and stopping thump a little. Notes below th
 
 ### Playing: arpeggiator, chords, scale and instruments
 
-A layer for live playing sits between the MIDI inputs and the sound chips. At its power-on settings it passes MIDI straight through, so the synth plays as before until one of these is used. Each CC's range is split evenly into its steps: CC104, with six, is off from 0 to 21, up from 22 to 42, and so on.
+A layer for live playing sits between the MIDI inputs and the sound chips. At its power-on settings it passes MIDI straight through, so the synth plays as before until one of these is used; the one exception is channel 10, which plays the [drum and sound-effect kit](#drums-and-sound-effects). Each CC's range is split evenly into its steps: CC104, with six, is off from 0 to 21, up from 22 to 42, and so on.
 
 On each MIDI channel:
 
@@ -146,7 +148,8 @@ On each MIDI channel:
 | CC105 | Arpeggiator rate: 1/4, 1/8, 1/8 triplet, 1/16 (the power-on setting), 1/16 triplet or 1/32 of the tempo; or 15, 20, 30 or 60 notes a second, tied into one long note that changes pitch, as chip music does it |
 | CC106 | Arpeggiator range: 1 to 4 octaves |
 | CC107 | A chord on every key: off, major, minor, 7, maj7, m7, sus2, sus4, dim, aug, power (root, fifth, octave), octave, scale triad, scale 7th |
-| Program Change | Instrument; see the next table |
+| Program Change | 0–8: instrument, see the table below. 16–31: a [preset](#presets). |
+| CC112 | Saves the channel's settings into its preset |
 
 On any MIDI channel:
 
@@ -155,6 +158,7 @@ On any MIDI channel:
 | CC108 | Scale: off, major, minor, harmonic minor, dorian, phrygian, lydian, mixolydian, major pentatonic, minor pentatonic, blues. A key outside the scale plays the nearest note in it, or the lower one when two are equally near. The noise channels are left alone. |
 | CC109 | The scale's root: C to B |
 | CC110 | Tempo when no MIDI clock comes in: the value plus 60, so 60 to 187 bpm (120 at power-on) |
+| CC111 | The kit's channel: 1 to 16, or 0 for no kit. The synth remembers it, even with the power off. |
 
 How these play together:
 
@@ -178,7 +182,65 @@ The instruments are made of macros: short lists of volume, duty, pitch-step and 
 | 7 | Tremolo | The volume wavers; fades out when let go |
 | 8 | Shapes | On the wave channel, steps through all eight shapes; on the pulses, through the four duties |
 
-Program numbers past 8 choose None. While an instrument that shapes the volume is chosen (Pluck, Soft, Blip, Tremolo), the chip's own decay is held at full and CC75 is kept for later; the same goes for CC70 under PWM and Shapes. Changing the instrument brings back what was set before, or the engine's power-on setting. Vibrato and Rise move the pitch the way the pitch bend does, so the two add together, within the bend's ±2 semitones.
+Programs 9 to 15, and past 31, choose None. While an instrument that shapes the volume is chosen (Pluck, Soft, Blip, Tremolo), the chip's own decay is held at full and CC75 is kept for later; the same goes for CC70 under PWM and Shapes. Changing the instrument brings back what was set before, or the engine's power-on setting. Vibrato and Rise move the pitch the way the pitch bend does, so the two add together, within the bend's ±2 semitones.
+
+### Drums and sound effects
+
+Channel 10 is a kit of drums and sound effects, as in General MIDI, so the pads of most keyboards play it as they come. Each hit plays to its end, whatever the key does afterward, and harder hits play louder.
+
+| Keys | Plays |
+|---|---|
+| 35–59 | Drums, on the General MIDI drum map (table below) |
+| Below 35 | The same drums from two octaves up: 24 plays the tom on 48, 12 the kick on 36 |
+| 60–71 | Sound effects: coin, jump, laser, power up, fanfare, hurt, explosion, shoot, blip, boing, alarm, warp |
+| 72 and up | The same effects an octave higher from 72, two octaves higher from 84 |
+
+| Key | Drum | Key | Drum |
+|---|---|---|---|
+| 35, 36 | Kick | 48 | High-mid tom |
+| 37 | Rim | 49 | Crash |
+| 38 | Snare | 50 | High tom |
+| 39 | Clap | 51 | Ride |
+| 40 | Snare 2 | 52 | China |
+| 41 | Low floor tom | 53 | Ride bell |
+| 42 | Closed hat | 54 | Tambourine |
+| 43 | Floor tom | 55 | Splash |
+| 44 | Pedal hat | 56 | Cowbell |
+| 45 | Low tom | 57 | Crash 2 |
+| 46 | Open hat | 58 | Vibraslap |
+| 47 | Mid tom | 59 | Ride 2 |
+
+On the kit's channel:
+
+| Control | Effect |
+|---|---|
+| Program Change | Which chip plays the kit. 0: both drums and effects on the NES (the power-on setting); 1: both on the Game Boy; 2: drums on the NES, effects on the Game Boy; 3: the other way round |
+| CC7 | The kit's volume |
+| CC120 or CC123 | Stops every sound of the kit |
+| CC108–111, CC102, CC103 | As on any other channel |
+
+How the kit shares the chips:
+
+- Like a game's sound driver, the kit plays on the chip's own voices. Drums use the triangle (NES) or the wave (Game Boy) and the noise; effects use the pulses (pulse 2 with duo mode off), and a few use the noise or the triangle. While a sound plays, the voice plays nothing else. Whatever was held on that channel stops, and comes back with its settings when the sound ends.
+- So NES drums cut into an NES bass line for a moment, as they do in NES games. To keep a bass line whole, play the drums on the other chip.
+- A new hit cuts short what the kit was playing on the same voice: a closed hat cuts an open one. The small extra parts, a kick's click of noise and a snare's thump on the triangle, play only on a voice the kit isn't using, so a kick doesn't cut a crash short.
+- A chip that is switched off (CC102 or CC103 at 0) plays no kit sounds. Two chips on the same channels both play them.
+- CC111 moves the kit to another channel, or turns it off with 0. Channel 10 is then an ordinary channel again.
+
+### Presets
+
+Programs 16 to 31, on any channel except the kit's, are 16 presets of your own, kept in flash. A preset holds the channel's instrument, the arpeggiator's mode, rate and range, the chord, and the channel's volume (CC7), vibrato depth and rate (CC1, CC76), pan (CC10), duty or wave shape (CC70), decay (CC75) and sweep (CC78). Any preset can be recalled on any channel.
+
+| To | Do this |
+|---|---|
+| Save a sound | Set it up, choose a preset nothing is saved in yet (the sound stays as it is), then send CC112 at 64 or more. The LED flashes green. |
+| Change a saved preset | Choose it, change anything, including the instrument, and send CC112 again |
+| Play a preset | Send its Program Change on any channel |
+
+- A pad set to send CC112 while pressed works as a save button: each press saves once.
+- CC112 does nothing until a preset has been chosen on that channel since the synth was turned on.
+- Program numbers here count from 0. Keyboards that count from 1 show presets 16 to 31 as 17 to 32.
+- The scale, the tempo and the kit aren't part of a preset. The rest of the playing settings go back to their power-on values when the power goes off. The engines' and the kit's channels are remembered.
 
 ### BLE pairing
 
@@ -212,19 +274,24 @@ Power needs care. As a host, the synth must put 5 V on the port for the keyboard
 
 [`tools/gb_check/check.sh`](tools/gb_check/check.sh) checks the Game Boy engine and the layer that runs both chips: pitch, wave shapes, panning, sweep, noise, decay, the channel CCs, and that the NES engine comes through that layer unchanged. Give it a file name (`check.sh tune.wav`) and it also writes a short tune on both chips to listen to; a second name (`check.sh tune.wav tune.mid`) also saves the MIDI the tune was played from.
 
-[`tools/perform_check/check.sh`](tools/perform_check/check.sh) checks the playing layer. First it checks the layer's MIDI against a stand-in for the chips that records what it is sent and when: note order and timing, MIDI clock, the pedal, the scale, chords and instruments. Then it runs the real chips behind the layer, checking that with nothing set the sound is the same, sample for sample, as the chips alone, and that the engines go back to their power-on settings after an instrument. It also has two other uses:
+[`tools/perform_check/check.sh`](tools/perform_check/check.sh) checks the playing layer. First it checks the layer's MIDI against a stand-in for the chips that records what it is sent and when: note order and timing, MIDI clock, the pedal, the scale, chords, instruments, the kit and presets. Then it runs the real chips behind the layer. It checks that with nothing set the sound is the same, sample for sample, as the chips alone, and that the engines go back to their power-on settings after an instrument. It also checks that the kit sounds on both chips, and that a voice it used sounds afterwards as it did before. It also has three other uses:
 
 - `check.sh play song.mid song.wav` plays any MIDI file through the whole chain into a WAV, arpeggiator and all, as the synth would play it.
 - `check.sh demo tune.wav tune.mid` writes a tune that uses the arpeggiator, chords, the scale and instruments, and its MIDI.
+- `check.sh kit-demo tune.wav tune.mid` does the same for a tune with the kit's drums and sound effects.
 
-Both tunes are in [`examples/`](examples/), as MIDI files to play into the synth from a DAW or a phone, and as FLAC recordings of how they should sound. Each MIDI file starts by setting the NES engine to channel 1 and the Game Boy engine to channel 5, so the synth needs nothing set beforehand.
+The tunes are in [`examples/`](examples/), as MIDI files to play into the synth from a DAW or a phone, and as FLAC recordings of how they should sound. Each MIDI file starts by setting the NES engine to channel 1 and the Game Boy engine to channel 5 (and the kit demo the kit to channel 10), so the synth needs nothing set beforehand.
 
 | Tune | What plays |
 |---|---|
 | [`chip-demo`](examples/chip-demo.mid) ([listen](examples/chip-demo.flac)) | Game Boy lead on channel 5, wave bass on 7, noise hats on 8; the NES triangle (3) and pulses (1) join halfway |
 | [`arp-demo`](examples/arp-demo.mid) ([listen](examples/arp-demo.flac)) | A minor at 120 bpm. The Game Boy pulses arpeggiate held triads up and down over two octaves (Pluck); the NES pulses play scale-triad chip chords on the offbeats (Pluck); triangle bass; Game Boy noise drums; the second time round, a tune on the wave (Vibrato). It ends on a chip chord with Tremolo, fading as it is let go. |
+| [`kit-demo`](examples/kit-demo.mid) ([listen](examples/kit-demo.flac)) | C major at 120 bpm, with the kit on channel 10. Four bars of Game Boy drums under a Game Boy arpeggio, a triangle bass and an NES lead (Blip), with a coin and a jump on the Game Boy pulses. Then four bars of NES drums, cutting into the bass as NES drums do, with a tune on the Game Boy wave, and a power up and a laser on the NES pulses. It ends on a crash and a fanfare. |
 
 ## Still to decide
 
+- The CC numbers for playing (CC104–112) are placeholders. The keyboard controls still to come (a default map, knob learn) may move them.
+- Arpeggio steps on the NES pulses start the pulse's wave over, as a new note does on the real chip, which may buzz faintly at the fastest rates. A small hook in the NES engine could change the pitch without that, and The_SynthNES would still sound the same: to decide after listening on the hardware.
+- Whether the synth should come back at power-on as it was left (instruments, arpeggiator, scale, tempo), not only with presets.
 - USB power on the board: the mode switch should also switch 5 V to the port in host mode (a two-pole switch, one pole to GPIO8 and one for VBUS), in place of the bridged USB-OTG pads. Either a wire from the pads' port side, or a USB-A socket of its own for the keyboard on GPIO19/20; and where the switch goes on the case.
 - The board: 50 × 70 mm for milling, like The_SynthNES's board, with the dev board's antenna kept clear.

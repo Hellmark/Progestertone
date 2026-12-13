@@ -29,6 +29,17 @@ menu "Progestertone"
             As for the NES engine, with CC103. Give both engines the same
             channels to play them together from one keyboard.
 
+    config PROGESTERTONE_KIT_CHANNEL
+        int "Drum and sound effect kit: MIDI channel (0 = none)"
+        range 0 16
+        default 10
+        help
+            The MIDI channel whose keys play drums and sound effects (10 is
+            General MIDI's drum channel, and keyboard pads often send on it).
+            CC111 changes it while playing; the synth keeps the last setting
+            in flash, so this one only counts until then, or after the flash
+            is erased.
+
     config PROGESTERTONE_I2S_BCK_GPIO
         int "DAC: BCK GPIO"
         range 0 48

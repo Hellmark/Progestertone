@@ -6,6 +6,7 @@
  *
  * LED (one WS2812):
  *   three red flashes   -> paired devices forgotten
+ *   a green flash       -> a preset was saved
  *   fast blue blink     -> pairing window open
  *   steady blue         -> a device is connected
  *   slow blue blink     -> nothing paired yet: any device can connect
@@ -27,6 +28,7 @@
 #define DEBOUNCE_POLLS   3
 #define FORGET_HOLD_MS   5000
 #define FORGET_FLASH_MS  1500
+#define SAVED_FLASH_MS   300
 #define LED_LEVEL        24 /* of 255: the bare LED is very bright */
 #define TASK_PRIORITY    3
 
@@ -41,6 +43,7 @@ typedef struct {
 } button_t;
 
 static led_strip_handle_t s_led;
+static volatile uint32_t s_saved_ms; /* when panel_flash_saved last asked; 0 = never */
 
 static uint32_t now_ms(void)
 {
@@ -119,7 +122,11 @@ static void led_set(uint32_t rgb)
 
 static uint32_t led_color(uint32_t ms, uint32_t forgot_ms, bool forgot_recently)
 {
-    const uint32_t red = 0xFF0000, blue = 0x0000FF;
+    const uint32_t red = 0xFF0000, blue = 0x0000FF, green = 0x00FF00;
+    uint32_t saved = s_saved_ms;
+    if (saved && ms - saved < SAVED_FLASH_MS) {
+        return green;
+    }
     if (forgot_recently) {
         return ((ms - forgot_ms) / 250) % 2 == 0 ? red : 0;
     }
@@ -170,6 +177,12 @@ static void panel_task(void *arg)
         }
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
     }
+}
+
+void panel_flash_saved(void)
+{
+    uint32_t ms = now_ms();
+    s_saved_ms = ms ? ms : 1;
 }
 
 esp_err_t panel_start(void)
