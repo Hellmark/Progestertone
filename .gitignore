@@ -3,3 +3,12 @@ firmware/build/
 firmware/sdkconfig
 firmware/sdkconfig.old
 firmware/managed_components/
+# KiCad: backups, local history, caches, local UI state, and build.sh's check reports
+hardware/*/kicad/*-backups/
+hardware/*/kicad/fp-info-cache
+hardware/*/kicad/*.kicad_prl
+hardware/*/kicad/*.lck
+hardware/*/kicad/.history/
+hardware/*/erc.txt
+hardware/*/drc.txt
+__pycache__/

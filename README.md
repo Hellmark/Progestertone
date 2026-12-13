@@ -53,7 +53,7 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). How the code fits together, the des
 | TRS MIDI in (H11L1) | Written, builds |
 | BLE MIDI in, advertised as "Progestertone" | Written, builds |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
-| Panel board: a screen and four push encoders, with pages of settings | Written, builds; off by default. Checked on a PC: what each encoder sends, saving a preset, and that every value fits on the screen. |
+| Panel board: a screen and four push encoders, with pages of settings | Written, builds; off by default. Checked on a PC: what each encoder sends, saving a preset, and that every value fits on the screen. Its hub board is drawn, not milled yet. |
 | USB MIDI and USB sound input, or USB host, with a switch | Written, builds |
 
 ### Pins
@@ -305,6 +305,8 @@ The key picks the setting by its place in two octaves, counted from any C whose 
 ### Panel board
 
 For playing without a keyboard's knobs, or to see what is set: a screen and four push encoders, bare EC11s or KY-040 modules, set out as the screen's four places. The screen shows a page of four settings, each above the encoder that turns it.
+
+The screen and the encoders mount on the case front by themselves, with Dupont leads to a small hub board that joins them to the dev board: [hardware/panel_hub](hardware/panel_hub/README.md) has the board, ready for milling, and the pin-by-pin wiring.
 
 | Page | Top left | Top right | Bottom left | Bottom right |
 |---|---|---|---|---|
