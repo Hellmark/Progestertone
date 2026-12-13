@@ -120,8 +120,10 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
 ## Later (open choices the user asked to keep, 2026-12-12)
 - CC104-113 are placeholder numbers; kept through the keyboard-controls step (undefined range, and knob learn means no
   keyboard must send them).
-- Built-in knob maps per keyboard need the factory knob CCs (MPK mini IV manual doesn't give them; no SMK-25/37 manual
-  found). The user could read them off with a MIDI monitor; profiles in controls.c take a cable mask today, a map
+- Built-in knob maps per keyboard need the factory knob CCs (neither the MPK mini IV manual nor the SMK-37 Pro/Elite
+  manuals give them: the SMK knobs/faders/pads are set in M-VAVE MIDI Suite; SMK-37 Pro/Elite: 8 endless encoders x2
+  banks, 4 faders x2, 16 pads x2, Globe menu defaults keys ch 1, pads ch 10; USB audio device named "SMK-37 Pro" /
+  "SMK-37 Elite", BLE MIDI "SMK-37 Elite_BLE"; USB product string itself not stated). The user could read them off with a MIDI monitor; profiles in controls.c take a cable mask today, a map
   could be added.
 - Programs past 8 (and 9-15) mean no instrument; 16-31 are user presets. Fine for now, revisit if built-in presets come.
 - Power-on state: only presets and channels are kept; restoring the last playing state at power-on is undecided.

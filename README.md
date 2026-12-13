@@ -279,6 +279,7 @@ The key picks the setting by its place in two octaves, counted from any C whose 
 - A keyboard plugged into the synth's USB port (host mode) keeps a map of its own, found again by its USB product name, for up to 4 keyboards; when a fifth learns, the one learned longest ago is forgotten. Everything else (the TRS jack, Bluetooth, a computer) shares one map, which a keyboard on the USB port also uses until it learns something.
 - CC120 to CC127 (all notes off and the like) always do what they say and can't be learned.
 - Knobs set to relative (endless knobs that send "up" and "down" in place of a value) don't work: set them to absolute.
+- The M-VAVE SMK-37 Pro and Elite send their keys on channel 1 and their pads on channel 10, out of the box, so the pads play the [kit](#drums-and-sound-effects) as they come.
 - The MPK mini IV sends its DAW and transport buttons on USB MIDI ports of their own; the synth listens to its first port only, which carries the keys, pads, wheels, pedal and knobs. For its knobs and pads to reach the synth, use one of its user presets, not the DAW or Plugin preset.
 
 ### BLE pairing
@@ -334,7 +335,7 @@ The tunes are in [`examples/`](examples/), as MIDI files to play into the synth 
 ## Still to decide
 
 - The CC numbers for playing (CC104–113) are kept as they are for now. They sit in MIDI's undefined range, and knob learn means no keyboard has to send them.
-- Ready-made knob maps for particular keyboards. The factory knob CCs of the MPK mini IV and the M-VAVE SMK-25 and SMK-37 aren't in the MPK's manual, and no manual for the SMK keyboards turned up; with them, each could come with its knobs already set up.
+- Ready-made knob maps for particular keyboards. The factory knob CCs of the MPK mini IV and the M-VAVE SMK-25 and SMK-37 aren't in their manuals (the SMK-37 Pro's and Elite's knobs, faders and pads are set up in M-VAVE's MIDI Suite); read off a keyboard with a MIDI monitor or MIDI Suite, each could come with its knobs already set up.
 - Arpeggio steps on the NES pulses start the pulse's wave over, as a new note does on the real chip, which may buzz faintly at the fastest rates. A small hook in the NES engine could change the pitch without that, and The_SynthNES would still sound the same: to decide after listening on the hardware.
 - Whether the synth should come back at power-on as it was left (instruments, arpeggiator, scale, tempo), not only with presets.
 - USB power on the board: the mode switch should also switch 5 V to the port in host mode (a two-pole switch, one pole to GPIO8 and one for VBUS), in place of the bridged USB-OTG pads. Either a wire from the pads' port side, or a USB-A socket of its own for the keyboard on GPIO19/20; and where the switch goes on the case.
