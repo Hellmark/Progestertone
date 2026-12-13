@@ -43,7 +43,7 @@ The GPIOs are the firmware's defaults. The numbers are also on the board, below 
 
 | Item | Value |
 |---|---|
-| Copper | Double-sided. Bottom: traces and pads. Top: one GND plane, cleared 0.6 mm around every hole. |
+| Copper | Double-sided. Bottom: traces and pads. Top: one GND plane, cleared 0.6 mm around every hole, and the six wire vias' pads; no other pads, since nothing is soldered on the top and the holes aren't plated. Along each header the cleared rings run together into one bare strip. |
 | Traces, gaps | 0.6 mm traces, 0.4 mm isolation; copper stays 0.6 mm in from the board edge |
 | Pads | 2 mm |
 | Drills | 0.8 mm (vias), 1.0 mm (headers), 3.2 mm (mounting holes) |

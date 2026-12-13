@@ -76,6 +76,9 @@ for ref, (libid, value, fpid, pinmap, place) in COMP.items():
     for p in fp.Pads():
         if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH: continue
         p.SetLayerSet(BOTTOM)                      # soldered on the bottom only; holes aren't plated
+        # KiCad still gives a through-hole pad copper on every layer: drop it
+        # wherever the pad joins nothing, so the top keeps only the plane, cleared round the hole
+        p.SetUnconnectedLayerMode(pcbnew.UNCONNECTED_LAYER_MODE_REMOVE_ALL)
         sz = p.GetSize(pcbnew.B_Cu)
         if pcbnew.ToMM(sz.x) < PAD_D or pcbnew.ToMM(sz.y) < PAD_D:
             p.SetSize(pcbnew.B_Cu, pcbnew.VECTOR2I(max(sz.x, mm(PAD_D)), max(sz.y, mm(PAD_D))))
@@ -248,13 +251,17 @@ def add_path(net, path, via_end):
             j += 1
         segs.append((l, x * G, y * G, path[j][1] * G, path[j][2] * G)); i = j
     # A path ends on a grid cell somewhere inside a pad: carry it on to the pad's
-    # centre so the joint is a full track width wide.
+    # centre so the joint is a full track width wide. KiCad also needs it: a pad
+    # whose copper is dropped on unconnected layers counts a track as joined only
+    # if it reaches the hole, and a track ending in a square pad's corner doesn't.
     def pad_centre(x, y):
         for i in padtag:
-            n, _, _, (px0, py0, px1, py1) = items[i]
+            n, _, kind, (px0, py0, px1, py1) = items[i]
             if n != net: continue
             cx, cy = (px0 + px1) / 2, (py0 + py1) / 2
-            if math.hypot(x - cx, y - cy) < min(px1 - px0, py1 - py0) / 2 + 0.05:
+            inside = (px0 - 0.05 <= x <= px1 + 0.05 and py0 - 0.05 <= y <= py1 + 0.05) if kind == 'rect' else \
+                     math.hypot(x - cx, y - cy) < min(px1 - px0, py1 - py0) / 2 + 0.05
+            if inside:
                 return cx, cy
         return None
     if segs:
@@ -324,7 +331,7 @@ for idx in sorted(net_pads('GND'), key=lambda i: items[i][3][1]):
 print('vias (wires to solder):', [(round(x, 2), round(y, 2)) for _, x, y in vias_placed])
 
 # ---------------------------------------------------------------- GND pours
-def zone(layers, poly, net=None, keepout=False):
+def zone(layers, poly, net=None, keepout=False, pads=pcbnew.ZONE_CONNECTION_THERMAL):
     z = pcbnew.ZONE(board)
     ls = pcbnew.LSET()
     for l in layers: ls.AddLayer(l)
@@ -334,7 +341,7 @@ def zone(layers, poly, net=None, keepout=False):
         z.SetDoNotAllowTracks(True); z.SetDoNotAllowVias(True); z.SetDoNotAllowPads(False); z.SetDoNotAllowFootprints(False)
     else:
         z.SetNet(nets[net]); z.SetLocalClearance(mm(CLR)); z.SetMinThickness(mm(0.5))
-        z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
+        z.SetPadConnection(pads)
         z.SetThermalReliefGap(mm(0.5)); z.SetThermalReliefSpokeWidth(mm(0.6))
         # Keep copper islands: isolation milling leaves them anyway, and clearing
         # them costs mill time for nothing at MIDI speeds.
@@ -344,7 +351,10 @@ def zone(layers, poly, net=None, keepout=False):
     board.Add(z); return z
 
 e = EDGE_CLEAR
-zone([pcbnew.F_Cu], [(e, e), (BOARD_W - e, e), (BOARD_W - e, BOARD_H - e), (e, BOARD_H - e)], 'GND')
+# The top plane joins no pad (nothing is soldered on the top): it keeps clear of every hole,
+# and GND reaches it only through the wire vias.
+zone([pcbnew.F_Cu], [(e, e), (BOARD_W - e, e), (BOARD_W - e, BOARD_H - e), (e, BOARD_H - e)], 'GND',
+     pads=pcbnew.ZONE_CONNECTION_NONE)
 zone([pcbnew.B_Cu], [(e, e), (BOARD_W - e, e), (BOARD_W - e, BOARD_H - e), (e, BOARD_H - e)], 'GND')
 
 # ---------------------------------------------------------------- labels (for the drawing; a milled board has no silkscreen)
