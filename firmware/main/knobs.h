@@ -8,6 +8,6 @@
  * (GPIO1-10). Reads where each knob sits now, so nothing jumps at power-on. */
 esp_err_t knobs_init(const int gpios[3]);
 
-/* Reads the knobs and passes any that moved to synth_knob. Call every
+/* Reads the knobs and passes any that moved to chips_knob. Call every
  * 5 ms or so, from the task that handles MIDI. */
 void knobs_poll(void);

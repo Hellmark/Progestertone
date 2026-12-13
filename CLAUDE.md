@@ -16,6 +16,19 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   window; only "HRT" in text changed), `main/panel.c` (BOOT/pair button + WS2812 LED), `main/trs_midi_in.c` (HRT's
   `trs_midi.c`, receive only), `main/usb_midi_host.c` (plus `usb_midi_host_devices()`, a count the MIDI task watches
   for unplugs). A bug found in those is likely in HRT too.
+- `main/gb_synth.cpp`: Game Boy (DMG) engine of our own, from Pan Docs; same MIDI map/CC layout and control/audio
+  split as nes_synth. 4.194304 MHz timers stepped event to event per sample (exact box filter; about a quarter of the
+  NES engine's cost), always-on DACs + DMG HPF (0.999958/cycle), stereo NR51-style pan (CC10). Extras: CC70 = wave
+  shape on ch 3 (8 built-in), CC75 decay 8 zones (top = hold), CC78 sweep (64 off) on both pulses (hardware: CH1
+  only), wave velocity -> 100/50/25 %. Noise table: 16 realizable (r, s) rates, 64 Hz-524 kHz. OUTPUT_GAIN matched to
+  the NES pulse at A4.
+- `main/chips.cpp`: between the MIDI task and both engines. CC102/CC103 on any channel set the NES/GB first channel
+  (1-13, 0 = off; consumed, not forwarded); channel messages are moved down to 0-3 per engine; SysEx/system go to both.
+  Both engines always render (an engine switched off fades, no click); NES samples pass through untouched and GB is
+  added in int64 and clipped, so `nes_synth.cpp` and engine_check stay valid. main.c saves the channels in NVS
+  ("chips": nes_ch, gb_ch) 2 s after they stop changing; menuconfig gives the defaults (1 and 5).
+- `tools/gb_check/check.sh [tune.wav]`: PC checks for gb_synth + chips (pitch, shapes, pan, sweep, noise, decay,
+  channel CCs, NES bit-exact through chips), optional demo WAV. Run after touching either.
 - `main/usb_device.c`: esp_tinyusb 3.x device with our own descriptors (VID 0x303A, PID 0x4008, IAD/MISC class):
   TinyUSB's MIDI class plus The_SynthNES's UAC1 sound input (`usb_audio.cpp`) ported as an app class driver
   (`usbd_app_driver_get_cb`), descriptor byte for byte. The audio task pushes every sample into an SPSC ring; the
@@ -37,6 +50,11 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
 - Builds with no warnings (switch and fixed-host configs both checked); not run on hardware.
 
 ## Decisions
+- A live-play instrument, not a groovebox: no sequencer (sequence from a DAW or phone app). Planned on top of the
+  engines, in this order: instrument macros + arpeggiator (MIDI clock sync) + chord-per-key/scale; drum kit, SFX,
+  presets; controls from the connected keyboard (default CC map, knob learn, host-mode auto-detect by product name);
+  optional daughter-board panels (SSD1306 + KY-040 encoders + buttons, or pots; GC9A01 later).
+- Two engines on four channels each, moved by one CC per engine (not per voice). Same channels = layered.
 - ESP32-S3 over the original ESP32: native USB (USB MIDI, USB sound input, USB host) beats Classic Bluetooth headphones.
 - USB: both device (USB MIDI + USB Audio Class sound input, as The_SynthNES) and host (keyboard such as the MPK Mini IV
   straight in, HRT's `usb_midi_host.c`), chosen with a switch: one native port, so never both at once. Switch read at
@@ -45,5 +63,6 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   The carrier board should switch VBUS with a second pole of the mode switch.
 
 ## Next
-1. Hardware bring-up: USB device (MIDI + sound input in a DAW) and host (MPK Mini IV), BLE, TRS.
-2. A 50 x 70 mm board for milling (rules as The_SynthNES's board), dev board antenna kept clear; then a case.
+1. Instrument macros, arpeggiator, chord-per-key and scale (above the engines, not inside nes_synth.cpp).
+2. Hardware bring-up: USB device (MIDI + sound input in a DAW) and host (MPK Mini IV), BLE, TRS.
+3. A 50 x 70 mm board for milling (rules as The_SynthNES's board), dev board antenna kept clear; then a case.

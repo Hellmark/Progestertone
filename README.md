@@ -1,10 +1,10 @@
 # Progestertone
 
-An NES (2A03) synth on an ESP32-S3: the sound engine of [The_SynthNES](https://github.com/Hellmark/The_SynthNES), a Raspberry Pi Pico synth, with the S3's native USB and Bluetooth LE. The firmware is written: it plays from the TRS MIDI jack, BLE MIDI and USB MIDI through the PCM5102A, with the optional knobs, and its USB port is either a MIDI and sound device for a computer or a host for a keyboard. It builds but hasn't run on a board yet.
+An NES (2A03) and Game Boy synth on an ESP32-S3: the NES sound engine of [The_SynthNES](https://github.com/Hellmark/The_SynthNES), a Raspberry Pi Pico synth, and a Game Boy sound engine beside it, with the S3's native USB and Bluetooth LE. The firmware is written: it plays both chips, apart or together, from the TRS MIDI jack, BLE MIDI and USB MIDI through the PCM5102A, with the optional knobs, and its USB port is either a MIDI and sound device for a computer or a host for a keyboard. It builds but hasn't run on a board yet.
 
 ## Why the ESP32-S3
 
-Both the original ESP32 and the S3 are fast enough. Each has two 240 MHz cores with floating-point hardware, so the NES sound engine uses a few percent of one core. What decided it is the connections:
+Both the original ESP32 and the S3 are fast enough. Each has two 240 MHz cores with floating-point hardware, so the NES sound engine uses a few percent of one core, and the Game Boy engine about a quarter of that again. What decided it is the connections:
 
 | | ESP32 (original) | ESP32-S3 |
 |---|---|---|
@@ -26,6 +26,7 @@ USB matters more for a synth than Bluetooth headphones, so the S3 it is.
 | BLE MIDI | Yes |
 | Bluetooth headphones | No |
 | USB host for a keyboard such as the MPK Mini IV | New: see below |
+| Game Boy sound engine, stereo | New: see below |
 
 ## Dev board
 
@@ -45,6 +46,7 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). The BLE MIDI, the TRS MIDI input an
 | Part | State |
 |---|---|
 | NES sound engine to the PCM5102A over I2S | Written, builds. Renders the same samples as The_SynthNES on a PC. |
+| Game Boy sound engine, mixed with the NES in stereo | Written, builds. Checked on a PC: pitch, shapes, sweep, noise, panning, channel CCs. |
 | TRS MIDI in (H11L1) | Written, builds |
 | BLE MIDI in, advertised as "Progestertone" | Written, builds |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
@@ -81,7 +83,9 @@ PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on L
 
 | Setting | Default |
 |---|---|
-| MIDI channel 1 plays both pulses (duo mode) | On |
+| Each engine's first channel plays both pulses (duo mode) | On |
+| NES engine: first MIDI channel | 1 (0 = off); CC102 changes it while playing |
+| Game Boy engine: first MIDI channel | 5 (0 = off); CC103 changes it while playing |
 | DAC and MIDI-in pins | As in the table above |
 | USB mode switch GPIO | 8; −1 for no switch |
 | USB mode with no switch | Device for a computer (only shown when the switch GPIO is −1) |
@@ -92,6 +96,41 @@ PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on L
 | Pairing button GPIO | None: BOOT only |
 | Status LED GPIO | 48 |
 | Log how busy the sound engine keeps core 1 | Off |
+
+### Sound engines and MIDI channels
+
+Two sound chips, each on four MIDI channels:
+
+| MIDI channel | NES engine | MIDI channel | Game Boy engine |
+|---|---|---|---|
+| 1 | Both pulses, two notes at once (duo mode) | 5 | Both pulses, two notes at once (duo mode) |
+| 2 | Nothing in duo mode; Pulse 2 with duo mode off | 6 | The same |
+| 3 | Triangle | 7 | Wave |
+| 4 | Noise | 8 | Noise |
+
+Two CCs move the engines while playing. They work on any MIDI channel, so a knob on the keyboard can be set to send them:
+
+| CC | Value | Effect |
+|---|---|---|
+| 102 | 1–13 | The NES engine plays that channel and the next three |
+| 103 | 1–13 | The same for the Game Boy engine |
+| 102 or 103 | 0 | That engine is off |
+
+Give both engines the same channels and one keyboard plays both chips at once. Moving an engine stops its notes. The synth remembers where the engines are, even with the power off.
+
+The NES engine is The_SynthNES's: the same map, CCs and SysEx master volume. The Game Boy engine is played the same way, with these differences:
+
+| Control | Game Boy engine |
+|---|---|
+| CC70 | Pulses: duty, 4 steps (12.5, 25, 50, 75 %). Wave: shape, 8 steps (triangle, saw, square, 25 % pulse, sine, organ, 12.5 % pulse, hollow) |
+| CC75 | Decay, 8 steps from fast to the top one, which holds the note. The Game Boy's envelope is slower than the NES's: the fastest dies away in about a quarter of a second. |
+| CC78 | Sweep, on the pulses: 64 is off, lower makes the pitch fall, higher makes it rise and then cut off, faster the further from 64 |
+| CC10 | Pan: left, both, right. The NES engine is always in the middle. |
+| Velocity on the wave | Picks the Game Boy's three wave volumes: 100, 50 or 25 % |
+| Noise notes | As on the NES: 36–51 long noise ("hiss"), 52–67 short noise ("metallic"), slowest to fastest |
+| CC7, CC1/CC77, CC76, pitch bend, CC120/CC123 | As on the NES: volume, vibrato depth, vibrato rate, ±2 semitones, all notes off |
+
+Like a real Game Boy, notes starting and stopping thump a little. Notes below the chip's range (the pulses reach down to C2, the wave to C1) play an octave up, as on the NES engine. The pitch sweep is on both pulses, where the real hardware has it on the first one only. The sound input over USB is mono: the two sides are mixed together.
 
 ### BLE pairing
 
@@ -119,9 +158,11 @@ The synth reads the switch when it starts. Flipping it while it runs stops every
 
 Power needs care. As a host, the synth must put 5 V on the port for the keyboard: on the dev board that means bridging the **USB-OTG** pads on its back. As a device, the computer puts its own 5 V on the port, so those pads must then be open, or the board and the computer push 5 V into each other. On a bare dev board, pick one mode and set the pads to match. The board for the case is to switch the keyboard's 5 V with the same switch, so both modes are safe; see below.
 
-### Checking the sound engine
+### Checking the sound engines
 
 [`tools/engine_check/check.sh`](tools/engine_check/check.sh) builds The_SynthNES's PC simulator and this engine, plays both the same MIDI and checks that the samples are identical. Run it after changing either copy of the engine. It looks for The_SynthNES in the folder next to this one; set `SYNTHNES` to its path if it is elsewhere.
+
+[`tools/gb_check/check.sh`](tools/gb_check/check.sh) checks the Game Boy engine and the layer that runs both chips: pitch, wave shapes, panning, sweep, noise, decay, the channel CCs, and that the NES engine comes through that layer unchanged. Give it a file name (`check.sh tune.wav`) and it also writes a short tune on both chips to listen to.
 
 ## Still to decide
 

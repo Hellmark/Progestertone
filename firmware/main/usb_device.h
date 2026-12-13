@@ -26,7 +26,7 @@ esp_err_t usb_device_start(const char *name, usb_device_midi_cb_t cb, void *arg)
 bool usb_device_connected(void);
 
 /* One sample for the sound input, from the audio task (core 1) only:
- * 24 bits, left-aligned in 32, as synth_render makes them. Cheap enough
+ * 24 bits, left-aligned in 32, as chips_render makes them. Cheap enough
  * to call for every sample; dropped when nothing is recording. */
 void usb_audio_push(int32_t sample);
 

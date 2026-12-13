@@ -1,12 +1,33 @@
 menu "Progestertone"
 
     config PROGESTERTONE_DUO_MODE
-        bool "MIDI channel 1 plays both pulses"
+        bool "An engine's first channel plays both pulses"
         default y
         help
-            On: channel 1 plays two notes at once, one on each pulse.
-            Off: channel 1 is Pulse 1 and channel 2 is Pulse 2.
-            The triangle is channel 3 and the noise channel 4 either way.
+            Counting from each engine's first MIDI channel (channel 1 for
+            the NES engine, 5 for the Game Boy engine, unless moved):
+            On: the first channel plays two notes at once, one on each pulse.
+            Off: the first channel is Pulse 1 and the second Pulse 2.
+            The third is the triangle (NES) or wave (Game Boy), and the
+            fourth the noise, either way.
+
+    config PROGESTERTONE_NES_CHANNEL
+        int "NES engine: first MIDI channel (0 = off)"
+        range 0 13
+        default 1
+        help
+            The NES engine plays this MIDI channel and the next three. CC102
+            on any channel changes it while playing (value 1-13, 0 = off),
+            and the synth remembers that over this setting until the flash
+            is erased.
+
+    config PROGESTERTONE_GB_CHANNEL
+        int "Game Boy engine: first MIDI channel (0 = off)"
+        range 0 13
+        default 5
+        help
+            As for the NES engine, with CC103. Give both engines the same
+            channels to play them together from one keyboard.
 
     config PROGESTERTONE_I2S_BCK_GPIO
         int "DAC: BCK GPIO"

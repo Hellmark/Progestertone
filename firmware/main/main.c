@@ -1,9 +1,9 @@
 /* Progestertone: The_SynthNES's NES synth on an ESP32-S3.
  *
  *   TRS jack (H11L1) --\
- *   BLE MIDI ----------+--> queue --> MIDI task (core 0) --> nes_synth --> audio task (core 1) --> I2S --> PCM5102A
- *   USB MIDI ----------/    (it also reads the knobs                                 \
- *   (computer or keyboard)   and the USB switch)                                      +--> USB sound input
+ *   BLE MIDI ----------+--> queue --> MIDI task (core 0) --> chips (NES + Game Boy) --> audio task (core 1) --> I2S --> PCM5102A
+ *   USB MIDI ----------/    (it also reads the knobs                                              \
+ *   (computer or keyboard)   and the USB switch)                                                   +--> USB sound input
  *
  * Each MIDI source only puts its messages on the queue, so the synth's
  * settings have one writer: the MIDI task. The audio task has core 1 to
@@ -14,18 +14,20 @@
  * or a host for a MIDI keyboard. Flipping the switch restarts the synth in
  * the other mode. */
 #include <stdbool.h>
+#include <stdio.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include "nvs.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 #include "audio_out.h"
 #include "ble_midi.h"
 #include "knobs.h"
-#include "nes_synth.h"
+#include "chips.h"
 #include "panel.h"
 #include "trs_midi_in.h"
 #include "usb_device.h"
@@ -36,6 +38,8 @@
 #define MIDI_TASK_CORE     0
 #define POLL_MS            5 /* knobs, the switch, the BLE and USB connections */
 #define SWITCH_SETTLE_POLLS 20 /* the USB switch must sit in its new place 100 ms */
+#define SAVE_AFTER_MS      2000 /* engine channels are saved once they have stopped changing */
+#define NVS_NAMESPACE      "chips"
 
 #ifndef CONFIG_PROGESTERTONE_DUO_MODE
 #define CONFIG_PROGESTERTONE_DUO_MODE 0
@@ -130,10 +134,89 @@ static void usb_switch_poll(void)
         return;
     }
     ESP_LOGI(TAG, "USB switch flipped: restarting as a USB %s", s_usb_host ? "device" : "host");
-    synth_all_notes_off();
+    chips_all_notes_off();
     vTaskDelay(pdMS_TO_TICKS(20)); /* so the DAC stops on silence, not mid-note */
     esp_restart();
 #endif
+}
+
+/* ---- the engines' MIDI channels, kept in flash ---- */
+
+static void channels_load(uint8_t *nes, uint8_t *gb)
+{
+    *nes = CONFIG_PROGESTERTONE_NES_CHANNEL;
+    *gb = CONFIG_PROGESTERTONE_GB_CHANNEL;
+    nvs_handle_t h;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
+        return; /* never saved: the menuconfig settings */
+    }
+    uint8_t v;
+    if (nvs_get_u8(h, "nes_ch", &v) == ESP_OK && v <= CHIPS_MAX_CHANNEL) {
+        *nes = v;
+    }
+    if (nvs_get_u8(h, "gb_ch", &v) == ESP_OK && v <= CHIPS_MAX_CHANNEL) {
+        *gb = v;
+    }
+    nvs_close(h);
+}
+
+static void channels_save(uint8_t nes, uint8_t gb)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = nvs_set_u8(h, "nes_ch", nes);
+        if (err == ESP_OK) {
+            err = nvs_set_u8(h, "gb_ch", gb);
+        }
+        if (err == ESP_OK) {
+            err = nvs_commit(h);
+        }
+        nvs_close(h);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "could not save the engine channels: %s", esp_err_to_name(err));
+    }
+}
+
+static void log_channels(uint8_t nes, uint8_t gb)
+{
+    char n[16] = "off", g[16] = "off";
+    if (nes) {
+        snprintf(n, sizeof(n), "%d-%d", nes, nes + 3);
+    }
+    if (gb) {
+        snprintf(g, sizeof(g), "%d-%d", gb, gb + 3);
+    }
+    ESP_LOGI(TAG, "MIDI channels: NES %s, Game Boy %s", n, g);
+}
+
+/* Saves the channels a while after CC102/CC103 last moved them, so a knob
+ * turned through the values writes the flash once, not at every step. */
+static void channels_poll(void)
+{
+    static uint8_t seen_nes, seen_gb, saved_nes, saved_gb;
+    static bool started;
+    static TickType_t changed_at;
+    uint8_t nes, gb;
+    chips_channels(&nes, &gb);
+    if (!started) {
+        started = true;
+        seen_nes = saved_nes = nes;
+        seen_gb = saved_gb = gb;
+        return;
+    }
+    if (nes != seen_nes || gb != seen_gb) {
+        seen_nes = nes;
+        seen_gb = gb;
+        changed_at = xTaskGetTickCount();
+        log_channels(nes, gb);
+    } else if ((nes != saved_nes || gb != saved_gb) &&
+               xTaskGetTickCount() - changed_at >= pdMS_TO_TICKS(SAVE_AFTER_MS)) {
+        channels_save(nes, gb);
+        saved_nes = nes;
+        saved_gb = gb;
+    }
 }
 
 /* Whether the USB side has something attached: a computer that is awake,
@@ -153,7 +236,7 @@ static void midi_task(void *arg)
     midi_msg_t m;
     for (;;) {
         if (xQueueReceive(s_queue, &m, pdMS_TO_TICKS(POLL_MS)) == pdTRUE) {
-            synth_midi((synth_src_t)m.src, m.bytes, m.len);
+            chips_midi((synth_src_t)m.src, m.bytes, m.len);
         }
         if (xTaskGetTickCount() - last_poll < pdMS_TO_TICKS(POLL_MS)) {
             continue;
@@ -165,8 +248,8 @@ static void midi_task(void *arg)
         /* The BLE central went away: don't leave its notes playing. */
         bool ble_connected = ble_midi_status().connected;
         if (ble_was_connected && !ble_connected) {
-            synth_midi_reset(SYNTH_SRC_BLE);
-            synth_all_notes_off();
+            chips_midi_reset(SYNTH_SRC_BLE);
+            chips_all_notes_off();
         }
         ble_was_connected = ble_connected;
 
@@ -174,11 +257,12 @@ static void midi_task(void *arg)
          * was unplugged. */
         int usb_now = usb_attached();
         if (usb_now < usb_was_attached) {
-            synth_midi_reset(SYNTH_SRC_USB);
-            synth_all_notes_off();
+            chips_midi_reset(SYNTH_SRC_USB);
+            chips_all_notes_off();
         }
         usb_was_attached = usb_now;
         usb_switch_poll();
+        channels_poll();
 
         if (s_dropped != dropped_reported) {
             dropped_reported = s_dropped;
@@ -204,7 +288,10 @@ void app_main(void)
     s_queue = xQueueCreate(MIDI_QUEUE_LEN, sizeof(midi_msg_t));
     ESP_ERROR_CHECK(s_queue ? ESP_OK : ESP_ERR_NO_MEM);
 
-    synth_init(CONFIG_PROGESTERTONE_DUO_MODE);
+    uint8_t nes_ch, gb_ch;
+    channels_load(&nes_ch, &gb_ch);
+    chips_init(CONFIG_PROGESTERTONE_DUO_MODE, nes_ch, gb_ch);
+    log_channels(nes_ch, gb_ch);
     ESP_ERROR_CHECK(audio_out_start(CONFIG_PROGESTERTONE_I2S_BCK_GPIO, CONFIG_PROGESTERTONE_I2S_LCK_GPIO,
                                     CONFIG_PROGESTERTONE_I2S_DIN_GPIO));
 #if CONFIG_PROGESTERTONE_KNOBS
