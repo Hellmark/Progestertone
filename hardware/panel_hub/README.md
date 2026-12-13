@@ -82,8 +82,10 @@ Leads: female-to-female Dupont, about 20 cm. That's one 5-wire lead per encoder,
 |---|---|
 | `kicad/` | The KiCad project: open `panel_hub.kicad_pro` |
 | `generator/` | The Python that writes the board and schematic from `generator/design.py`, adapted from HRT's |
-| `build.sh` | Runs the generator, checks the schematic (ERC) and board (DRC), and writes the milling files, schematic PDF, parts list and pictures |
+| `build.sh` | Ran the generator, checked the schematic (ERC) and board (DRC), and wrote the milling files, schematic PDF, parts list and pictures. No longer to be run: see below. |
 | `gerber/` | Milling files |
 | `panel_hub_schematic.pdf`, `panel_hub_BOM.csv` | Schematic and parts list |
 
-`build.sh` writes the board again from scratch, so once the board has been edited by hand in KiCad, stop using it and export the milling files from KiCad instead (File → Fabrication Outputs → Gerbers, then Drill Files, with the F.Cu, B.Cu and Edge.Cuts layers, into `gerber/`).
+The board has been edited by hand in KiCad since: the name and the progesterone molecule are milled out of the top plane. `build.sh` writes the board again from scratch and would undo that, so the KiCad board is the design now. After changing it, export the milling files from KiCad (File → Fabrication Outputs → Gerbers, then Drill Files, with the F.Cu, B.Cu and Edge.Cuts layers, into `gerber/`).
+
+The molecule is a set of rule areas named "Logo" on F.Cu that keep the plane's copper out, so its shape is milled away like the knockout text beside it.
