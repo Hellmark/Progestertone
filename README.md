@@ -280,7 +280,17 @@ The key picks the setting by its place in two octaves, counted from any C whose 
 - CC120 to CC127 (all notes off and the like) always do what they say and can't be learned.
 - Knobs set to relative (endless knobs that send "up" and "down" in place of a value) don't work: set them to absolute.
 - The M-VAVE SMK-37 Pro and Elite send their keys on channel 1 and their pads on channel 10, out of the box, so the pads play the [kit](#drums-and-sound-effects) as they come.
-- The MPK mini IV sends its DAW and transport buttons on USB MIDI ports of their own; the synth listens to its first port only, which carries the keys, pads, wheels, pedal and knobs. For its knobs and pads to reach the synth, use one of its user presets, not the DAW or Plugin preset.
+- The MPK mini IV sends its DAW and transport buttons on USB MIDI ports of their own; the synth listens to its first port only, which carries the keys, pads, wheels, pedal and knobs. For its knobs and pads to reach the synth, use one of its user presets, not the DAW or Plugin preset. As tested:
+
+| MPK mini IV | Sends | On the synth |
+|---|---|---|
+| Keys | Notes on channel 1 | Play |
+| Pads, banks A and B | Notes 36 to 51 on channel 10 | Play the kit |
+| Pitch and mod dials | Pitch bend and CC1 (vibrato depth) | Bend and vibrato |
+| Knobs 1 to 8 | CC24 to CC31 | Nothing until learned |
+| Main dial, its click, pad bank, bank − and + | CC14, CC13, CC12, CC80, CC81 | Nothing; knob learn leaves them alone, so pressing one while learning does no harm |
+| Transport, undo, repeat, overdub, shift, tap tempo | Its DAW port | Not heard |
+| ARP, LATCH, note repeat | Nothing (they work inside the keyboard) | — |
 
 ### BLE pairing
 
@@ -316,7 +326,7 @@ Power needs care. As a host, the synth must put 5 V on the port for the keyboard
 
 [`tools/gb_check/check.sh`](tools/gb_check/check.sh) checks the Game Boy engine and the layer that runs both chips: pitch, wave shapes, panning, sweep, noise, decay, the channel CCs, and that the NES engine comes through that layer unchanged. Give it a file name (`check.sh tune.wav`) and it also writes a short tune on both chips to listen to; a second name (`check.sh tune.wav tune.mid`) also saves the MIDI the tune was played from.
 
-[`tools/controls_check/check.sh`](tools/controls_check/check.sh) checks the keyboard controls: knob learn in either order, the setting each key picks, the knob ranges, a map for each keyboard found again by name, the MPK mini IV's ports, and the maps saved and loaded again.
+[`tools/controls_check/check.sh`](tools/controls_check/check.sh) checks the keyboard controls: knob learn in either order, the setting each key picks, the knob ranges, a map for each keyboard found again by name, the MPK mini IV's ports and buttons, and the maps saved and loaded again.
 
 [`tools/perform_check/check.sh`](tools/perform_check/check.sh) checks the playing layer. First it checks the layer's MIDI against a stand-in for the chips that records what it is sent and when: note order and timing, MIDI clock, the pedal, the scale, chords, instruments, the kit and presets. Then it runs the real chips behind the layer. It checks that with nothing set the sound is the same, sample for sample, as the chips alone, and that the engines go back to their power-on settings after an instrument. It also checks that the kit sounds on both chips, and that a voice it used sounds afterwards as it did before. It also has three other uses:
 
@@ -335,7 +345,7 @@ The tunes are in [`examples/`](examples/), as MIDI files to play into the synth 
 ## Still to decide
 
 - The CC numbers for playing (CC104–113) are kept as they are for now. They sit in MIDI's undefined range, and knob learn means no keyboard has to send them.
-- Ready-made knob maps for particular keyboards. The factory knob CCs of the MPK mini IV and the M-VAVE SMK-25 and SMK-37 aren't in their manuals (the SMK-37 Pro's and Elite's knobs, faders and pads are set up in M-VAVE's MIDI Suite); read off a keyboard with a MIDI monitor or MIDI Suite, each could come with its knobs already set up.
+- Ready-made knob maps for particular keyboards. The MPK mini IV's knobs send CC24 to CC31 (read off the keyboard, see above); the factory knob CCs of the M-VAVE SMK-25 and SMK-37 aren't in their manuals (the SMK-37 Pro's and Elite's knobs, faders and pads are set up in M-VAVE's MIDI Suite); read off a keyboard with a MIDI monitor or MIDI Suite, each could come with its knobs already set up.
 - Arpeggio steps on the NES pulses start the pulse's wave over, as a new note does on the real chip, which may buzz faintly at the fastest rates. A small hook in the NES engine could change the pitch without that, and The_SynthNES would still sound the same: to decide after listening on the hardware.
 - Whether the synth should come back at power-on as it was left (instruments, arpeggiator, scale, tempo), not only with presets.
 - USB power on the board: the mode switch should also switch 5 V to the port in host mode (a two-pole switch, one pole to GPIO8 and one for VBUS), in place of the bridged USB-OTG pads. Either a wire from the pads' port side, or a USB-A socket of its own for the keyboard on GPIO19/20; and where the switch goes on the case.

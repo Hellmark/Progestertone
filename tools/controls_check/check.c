@@ -214,6 +214,30 @@ int main(void)
     midi(HOST + 3, 2, 3, 0x90, 63, 1);
     expect("MPK mini IV: only its first port; others every port", "90 3c 01, 90 3f 01");
 
+    /* Its buttons are not taken as knobs by learn, and still pass. */
+    controls_changed();
+    learn(HOST + 2, 1);
+    cc(HOST + 2, 0, 12, 127);
+    cc(HOST + 2, 0, 14, 1);
+    key(HOST + 2, 48); /* C: volume */
+    learn(HOST + 2, 0);
+    check("MPK: a button and the dial learn nothing", !controls_changed());
+    cc(HOST + 2, 0, 12, 127);
+    cc(HOST + 2, 0, 14, 127);
+    expect("and pass as before", "B0 0c 7f, B0 0e 7f");
+    learn(HOST + 2, 1);
+    cc(HOST + 2, 0, 26, 3);
+    key(HOST + 2, 48);
+    learn(HOST + 2, 0);
+    cc(HOST + 2, 0, 26, 100);
+    expect("but its knobs learn", "B0 07 64");
+    learn(HOST + 3, 1);
+    cc(HOST + 3, 0, 12, 3);
+    key(HOST + 3, 48);
+    learn(HOST + 3, 0);
+    cc(HOST + 3, 0, 12, 100);
+    expect("other keyboards learn CC12 as a knob", "B0 07 64");
+
     /* The blob, saved and loaded again. */
     size_t size;
     const void *b = controls_blob(&size);

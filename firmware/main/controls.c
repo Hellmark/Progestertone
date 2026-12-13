@@ -56,13 +56,19 @@ static const func_t FUNCS[F_COUNT] = {
 /* Keyboards known by their USB product name (the start of it, any case). */
 typedef struct {
     const char *name;
-    uint16_t cables; /* the USB-MIDI cables to take, a bit each */
+    uint16_t cables;          /* the USB-MIDI cables to take, a bit each */
+    const uint8_t *not_knobs; /* CCs from its buttons and the like, which knob learn leaves alone; 0 ends the list */
 } profile_t;
 
+/* The MPK mini IV's pad bank button (CC12), the main dial's click (CC13)
+ * and turns (CC14, relative: 1 up, 127 down) and bank - and + (CC80, CC81). */
+static const uint8_t MPK_MINI_IV_NOT_KNOBS[] = {12, 13, 14, 80, 81, 0};
+
 static const profile_t PROFILES[] = {
-    /* Port 1 carries the keys, pads, wheels, pedal and knobs; ports 2-4
-     * the DAW, plugin and transport controls, port 5 the MIDI out. */
-    {"MPK mini IV", 0x0001},
+    /* Port 1 carries the keys, pads, wheels, pedal, knobs and the buttons
+     * above; ports 2-4 the DAW, plugin and transport controls, port 5 the
+     * MIDI out. */
+    {"MPK mini IV", 0x0001, MPK_MINI_IV_NOT_KNOBS},
 };
 
 /* The maps as kept in flash. maps[0] is the shared one (no name). */
@@ -87,6 +93,7 @@ typedef struct {
     char name[CONTROLS_NAME_LEN];
     bool present;
     uint16_t cables;
+    const uint8_t *not_knobs; /* from its profile, or NULL */
     int map;               /* index in s_blob.maps */
     uint8_t held[128 / 8]; /* keys pressed while learning, whose note-offs are left out too */
 } port_t;
@@ -229,6 +236,17 @@ static void send(synth_src_t src, uint8_t status, uint8_t a, uint8_t b, int len)
     s_out(src, bytes, len);
 }
 
+static bool not_knob(int port, uint8_t num)
+{
+    const uint8_t *n = s_ports[port].not_knobs;
+    for (; n && *n; n++) {
+        if (*n == num) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void control(int port, synth_src_t src, uint8_t ch, uint8_t num, uint8_t value)
 {
     uint8_t fn = s_blob.maps[s_ports[port].map].fn[num];
@@ -240,6 +258,9 @@ static void control(int port, synth_src_t src, uint8_t ch, uint8_t num, uint8_t 
         return;
     }
     if (s_learn.on && num < 120) {
+        if (not_knob(port, num)) {
+            return; /* a button pressed while learning: left out, as the knobs are */
+        }
         s_learn.knob = true;
         s_learn.knob_port = port;
         s_learn.knob_cc = num;
@@ -398,6 +419,7 @@ bool controls_port_name(int port, const char *name)
     for (size_t i = 0; i < sizeof(PROFILES) / sizeof(PROFILES[0]); i++) {
         if (name_starts(p->name, PROFILES[i].name)) {
             p->cables = PROFILES[i].cables;
+            p->not_knobs = PROFILES[i].not_knobs;
         }
     }
     p->map = find_map(p->name);
