@@ -10,7 +10,8 @@
 #include "usb/usb_host.h"
 #include "usb_midi_packet.h"
 
-#define MAX_DEVICES          4
+#define MAX_DEVICES          USB_MIDI_HOST_MAX_DEVICES
+#define NAME_LEN             64
 #define CLIENT_EVENT_MSGS    8
 #define HOST_TASK_PRIORITY   5
 #define CLIENT_TASK_PRIORITY 6
@@ -26,6 +27,8 @@ typedef struct {
     usb_device_handle_t dev;
     bool claimed;
     uint8_t iface;
+    char name[NAME_LEN];        /* USB product name; read under s_out_lock while named */
+    bool named;                 /* open and claimed: name may be read */
     uint8_t ep_in;
     usb_transfer_t *xfer;
     bool xfer_busy;
@@ -65,7 +68,7 @@ static void in_xfer_cb(usb_transfer_t *xfer)
             uint8_t bytes[3];
             int len = usb_midi_packet_decode(pkt, bytes);
             if (len > 0 && s_cb) {
-                s_cb(usb_midi_packet_cable(pkt[0]), bytes, len, s_cb_arg);
+                s_cb((int)(d - s_devs), usb_midi_packet_cable(pkt[0]), bytes, len, s_cb_arg);
             }
         }
         break;
@@ -149,22 +152,23 @@ void usb_midi_host_send(const uint8_t *packets, int num_packets)
 
 /* ---- opening and closing devices ---------------------------------- */
 
-static void log_product(midi_dev_t *d)
+/* The product name, in ASCII ('?' for anything else). */
+static void read_product(midi_dev_t *d)
 {
+    d->name[0] = '\0';
     usb_device_info_t info;
     if (usb_host_device_info(d->dev, &info) != ESP_OK || !info.str_desc_product) {
         return;
     }
     const usb_str_desc_t *s = info.str_desc_product;
-    char name[64];
     int chars = (s->bLength - 2) / 2;
     int n = 0;
-    for (int i = 0; i < chars && n < (int)sizeof(name) - 1; i++) {
+    for (int i = 0; i < chars && n < NAME_LEN - 1; i++) {
         uint16_t c = s->wData[i];
-        name[n++] = (c >= 0x20 && c < 0x7F) ? (char)c : '?';
+        d->name[n++] = (c >= 0x20 && c < 0x7F) ? (char)c : '?';
     }
-    name[n] = '\0';
-    ESP_LOGI(TAG, "address %d: %s", d->addr, name);
+    d->name[n] = '\0';
+    ESP_LOGI(TAG, "address %d: %s", d->addr, d->name);
 }
 
 typedef struct {
@@ -237,6 +241,7 @@ static void close_dev(midi_dev_t *d)
      * while waiting, because the OUT callback takes it too. */
     xSemaphoreTake(s_out_lock, portMAX_DELAY);
     d->out_ready = false;
+    d->named = false;
     xSemaphoreGive(s_out_lock);
 
     cancel_and_wait(d, d->ep_in, (volatile bool *)&d->xfer_busy);
@@ -274,7 +279,7 @@ static void open_dev(midi_dev_t *d)
         return;
     }
     d->iface = eps.iface;
-    log_product(d);
+    read_product(d);
 
     esp_err_t err = usb_host_interface_claim(s_client, d->dev, d->iface, eps.alt);
     if (err != ESP_OK) {
@@ -284,6 +289,9 @@ static void open_dev(midi_dev_t *d)
     }
     d->claimed = true;
     s_midi_devs++;
+    xSemaphoreTake(s_out_lock, portMAX_DELAY);
+    d->named = true;
+    xSemaphoreGive(s_out_lock);
 
     if (eps.ep_in && eps.mps_in) {
         if (usb_host_transfer_alloc(eps.mps_in, 0, &d->xfer) != ESP_OK) {
@@ -400,6 +408,21 @@ static void host_task(void *arg)
         uint32_t flags;
         usb_host_lib_handle_events(portMAX_DELAY, &flags);
     }
+}
+
+bool usb_midi_host_product(int slot, char *name, int size)
+{
+    if (slot < 0 || slot >= MAX_DEVICES || size <= 0 || !s_out_lock) {
+        return false;
+    }
+    midi_dev_t *d = &s_devs[slot];
+    xSemaphoreTake(s_out_lock, portMAX_DELAY);
+    bool named = d->named;
+    if (named) {
+        strlcpy(name, d->name, size);
+    }
+    xSemaphoreGive(s_out_lock);
+    return named;
 }
 
 int usb_midi_host_devices(void)

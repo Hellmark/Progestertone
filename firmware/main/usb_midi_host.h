@@ -4,12 +4,17 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdbool.h>
 #include "esp_err.h"
 
+#define USB_MIDI_HOST_MAX_DEVICES 4
+
 /* Called once per MIDI message piece: a whole channel or system message,
- * or one piece of a SysEx (up to 3 bytes, in order). Runs in the USB
- * client task, so keep it short: copy the bytes into a queue and return. */
-typedef void (*usb_midi_host_rx_cb_t)(uint8_t cable, const uint8_t *bytes, int len, void *arg);
+ * or one piece of a SysEx (up to 3 bytes, in order). slot: which device
+ * (0 to USB_MIDI_HOST_MAX_DEVICES - 1), cable: which of its MIDI ports.
+ * Runs in the USB client task, so keep it short: copy the bytes into a
+ * queue and return. */
+typedef void (*usb_midi_host_rx_cb_t)(int slot, uint8_t cable, const uint8_t *bytes, int len, void *arg);
 
 /* Installs the USB host library and starts the two tasks that run it.
  * Call once. */
@@ -24,3 +29,8 @@ void usb_midi_host_send(const uint8_t *packets, int num_packets);
 /* How many MIDI devices are plugged in and open. Safe to call from any
  * task; a drop means one went away, maybe leaving notes playing. */
 int usb_midi_host_devices(void);
+
+/* The USB product name of the MIDI device in slot ("" if it gives none).
+ * Returns false when no MIDI device is open there. Safe to call from any
+ * task. */
+bool usb_midi_host_product(int slot, char *name, int size);

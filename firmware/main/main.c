@@ -2,10 +2,10 @@
  *
  *   TRS jack (H11L1) --\
  *   BLE MIDI ----------+--> queue --> MIDI task (core 0) --> perform's queue --> audio task (core 1) --> I2S --> PCM5102A
- *   USB MIDI ----------/    (it also reads the knobs           perform: arpeggiator,  \
- *   (computer or keyboard)   and the USB switch, and           chords, instruments,    +--> USB sound input
- *                            keeps settings in flash)          kit, presets
- *                                                              chips: NES + Game Boy
+ *   USB MIDI ----------/    controls: what the keyboard's      perform: arpeggiator,  \
+ *   (computer or keyboard)   knobs do, knob learn; it also     chords, instruments,    +--> USB sound input
+ *                            reads the knobs and the USB       kit, presets
+ *                            switch, keeps settings in flash   chips: NES + Game Boy
  *
  * Each MIDI source only puts its messages on the queue, and the MIDI task
  * hands them on to perform's own queue, which the audio task reads before
@@ -19,6 +19,7 @@
  * the other mode. */
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -31,6 +32,7 @@
 #include "sdkconfig.h"
 #include "audio_out.h"
 #include "ble_midi.h"
+#include "controls.h"
 #include "knobs.h"
 #include "perform.h"
 #include "panel.h"
@@ -46,6 +48,9 @@
 #define SAVE_AFTER_MS      2000 /* engine and kit channels are saved once they have stopped changing */
 #define NVS_NAMESPACE      "chips"
 #define NVS_PRESETS        "presets" /* one blob: every user preset */
+#define NVS_KNOB_MAPS      "kmaps"   /* one blob: what each keyboard's knobs do */
+
+_Static_assert(CONTROLS_HOST_PORTS == USB_MIDI_HOST_MAX_DEVICES, "a controls port for every USB host slot");
 
 #ifndef CONFIG_PROGESTERTONE_DUO_MODE
 #define CONFIG_PROGESTERTONE_DUO_MODE 0
@@ -54,7 +59,9 @@
 static const char *TAG = "progestertone";
 
 typedef struct {
-    uint8_t src; /* synth_src_t */
+    uint8_t src;   /* synth_src_t */
+    uint8_t port;  /* controls' CONTROLS_PORT_* */
+    uint8_t cable; /* USB-MIDI cable, on the USB host */
     uint8_t len;
     uint8_t bytes[3];
 } midi_msg_t;
@@ -63,9 +70,9 @@ static QueueHandle_t s_queue;
 static volatile uint32_t s_dropped;
 static bool s_usb_host; /* the native port is a host for a keyboard, not a device */
 
-static void enqueue(synth_src_t src, const uint8_t *bytes, int len)
+static void enqueue(synth_src_t src, int port, uint8_t cable, const uint8_t *bytes, int len)
 {
-    midi_msg_t m = {.src = (uint8_t)src, .len = (uint8_t)(len < 3 ? len : 3)};
+    midi_msg_t m = {.src = (uint8_t)src, .port = (uint8_t)port, .cable = cable, .len = (uint8_t)(len < 3 ? len : 3)};
     for (int i = 0; i < m.len; i++) {
         m.bytes[i] = bytes[i];
     }
@@ -77,26 +84,25 @@ static void enqueue(synth_src_t src, const uint8_t *bytes, int len)
 static void on_trs_midi(const uint8_t *bytes, int len, void *arg)
 {
     (void)arg;
-    enqueue(SYNTH_SRC_TRS, bytes, len);
+    enqueue(SYNTH_SRC_TRS, CONTROLS_PORT_TRS, 0, bytes, len);
 }
 
 static void on_ble_midi(const uint8_t *bytes, int len, void *arg)
 {
     (void)arg;
-    enqueue(SYNTH_SRC_BLE, bytes, len);
+    enqueue(SYNTH_SRC_BLE, CONTROLS_PORT_BLE, 0, bytes, len);
 }
 
 static void on_usb_device_midi(const uint8_t *bytes, int len, void *arg)
 {
     (void)arg;
-    enqueue(SYNTH_SRC_USB, bytes, len);
+    enqueue(SYNTH_SRC_USB, CONTROLS_PORT_USB, 0, bytes, len);
 }
 
-static void on_usb_host_midi(uint8_t cable, const uint8_t *bytes, int len, void *arg)
+static void on_usb_host_midi(int slot, uint8_t cable, const uint8_t *bytes, int len, void *arg)
 {
-    (void)cable;
     (void)arg;
-    enqueue(SYNTH_SRC_USB, bytes, len);
+    enqueue(SYNTH_SRC_USB, CONTROLS_PORT_HOST + slot, cable, bytes, len);
 }
 
 /* perform's queue is read every sample, so a full one has room again
@@ -313,6 +319,63 @@ static void presets_poll(void)
     }
 }
 
+/* ---- what the keyboards' knobs do, kept in flash ---- */
+
+static void knob_maps_load(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    size_t size = 0;
+    if (nvs_get_blob(h, NVS_KNOB_MAPS, NULL, &size) == ESP_OK && size > 0 && size <= 2048) {
+        uint8_t *blob = malloc(size);
+        if (blob && nvs_get_blob(h, NVS_KNOB_MAPS, blob, &size) == ESP_OK && !controls_load(blob, size)) {
+            ESP_LOGW(TAG, "the saved knob maps don't fit this firmware: starting afresh");
+        }
+        free(blob);
+    }
+    nvs_close(h);
+}
+
+/* Keyboards coming and going on the USB host, a knob learned (saved at
+ * once: it was asked for, and happens seldom), and the LED while learning. */
+static void knob_maps_poll(void)
+{
+    if (s_usb_host) {
+        for (int slot = 0; slot < USB_MIDI_HOST_MAX_DEVICES; slot++) {
+            char name[CONTROLS_NAME_LEN];
+            bool there = usb_midi_host_product(slot, name, sizeof(name));
+            int port = CONTROLS_PORT_HOST + slot;
+            if (controls_port_name(port, there ? name : NULL) && there) {
+                ESP_LOGI(TAG, "keyboard \"%s\": %s", name,
+                         controls_port_own_map(port) ? "its own knob map" : "the shared knob map");
+            }
+        }
+    }
+    panel_learning(controls_learning());
+    if (!controls_changed()) {
+        return;
+    }
+    size_t size;
+    const void *blob = controls_blob(&size);
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NVS_NAMESPACE, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = nvs_set_blob(h, NVS_KNOB_MAPS, blob, size);
+        if (err == ESP_OK) {
+            err = nvs_commit(h);
+        }
+        nvs_close(h);
+    }
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "knob learned");
+        panel_flash_saved();
+    } else {
+        ESP_LOGW(TAG, "could not save the knob maps: %s", esp_err_to_name(err));
+    }
+}
+
 /* Whether the USB side has something attached: a computer that is awake,
  * or at least one keyboard. */
 static int usb_attached(void)
@@ -330,7 +393,7 @@ static void midi_task(void *arg)
     midi_msg_t m;
     for (;;) {
         if (xQueueReceive(s_queue, &m, pdMS_TO_TICKS(POLL_MS)) == pdTRUE) {
-            to_synth((synth_src_t)m.src, m.bytes, m.len);
+            controls_midi(m.port, m.cable, (synth_src_t)m.src, m.bytes, m.len);
         }
         if (xTaskGetTickCount() - last_poll < pdMS_TO_TICKS(POLL_MS)) {
             continue;
@@ -358,6 +421,7 @@ static void midi_task(void *arg)
         usb_switch_poll();
         channels_poll();
         presets_poll();
+        knob_maps_poll();
 
         if (s_dropped != dropped_reported) {
             dropped_reported = s_dropped;
@@ -387,6 +451,8 @@ void app_main(void)
     channels_load(&nes_ch, &gb_ch, &kit_ch);
     perform_init(CONFIG_PROGESTERTONE_DUO_MODE, nes_ch, gb_ch, kit_ch);
     presets_load();
+    controls_init(to_synth);
+    knob_maps_load();
     log_channels(nes_ch, gb_ch, kit_ch);
     ESP_ERROR_CHECK(audio_out_start(CONFIG_PROGESTERTONE_I2S_BCK_GPIO, CONFIG_PROGESTERTONE_I2S_LCK_GPIO,
                                     CONFIG_PROGESTERTONE_I2S_DIN_GPIO));

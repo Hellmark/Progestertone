@@ -49,6 +49,7 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). The BLE MIDI, the TRS MIDI input an
 | Game Boy sound engine, mixed with the NES in stereo | Written, builds. Checked on a PC: pitch, shapes, sweep, noise, panning, channel CCs. |
 | Arpeggiator (with MIDI clock), chords, scale, sustain pedal, instruments | Written, builds. Checked on a PC: note order and timing, clock sync, macros, and no change to the sound with nothing set. |
 | Drum and sound-effect kit, presets kept in flash | Written, builds. Checked on a PC: what each hit plays and when, the chips' voices given back afterwards, presets saved and recalled. |
+| Keyboard controls: knob learn, a map for each keyboard | Written, builds. Checked on a PC: learning, the settings each key picks, maps per keyboard, saving. |
 | TRS MIDI in (H11L1) | Written, builds |
 | BLE MIDI in, advertised as "Progestertone" | Written, builds |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
@@ -242,6 +243,44 @@ Programs 16 to 31, on any channel except the kit's, are 16 presets of your own, 
 - Program numbers here count from 0. Keyboards that count from 1 show presets 16 to 31 as 17 to 32.
 - The scale, the tempo and the kit aren't part of a preset. The rest of the playing settings go back to their power-on values when the power goes off. The engines' and the kit's channels are remembered.
 
+### Keyboard controls and knob learn
+
+Out of the box, a keyboard's knobs, faders and pads do what their CCs mean in the tables above: a knob sending CC70 changes the duty, one sending CC75 the decay. Knob learn makes any knob, fader, pad or pedal move any setting, whatever it sends, with no editor software.
+
+| To | Do this |
+|---|---|
+| Learn a knob | Hold the learn button, turn the knob, press the key for the setting (below), let go of learn. The knob and the key can come in either order. The LED is yellow while learn is held, and flashes green as each knob is saved. |
+| Learn several | Keep learn held: turn a knob, press a key, turn the next knob, press its key, and so on |
+| Undo one | Learn it to the top B of the two octaves: the knob sends its own CC again |
+| Undo them all | Hold learn and press A# in the upper octave: that keyboard's knobs go back to how they were out of the box |
+
+The learn button is CC113: set a pad to send CC113 while pressed (momentary, not toggle). It can be learned onto another pad or button too, with the B in the lower octave. Keys pressed while learn is held only pick a setting; they don't play.
+
+The key picks the setting by its place in two octaves, counted from any C whose MIDI note is a multiple of 24 (C1, C3, C5; on a 25-key keyboard at its normal octave, the lowest C):
+
+| Key | Lower octave | Upper octave |
+|---|---|---|
+| C | Volume (CC7) | Arpeggiator (CC104) |
+| C# | Pan (CC10) | Arpeggiator rate (CC105) |
+| D | Duty, or the wave's shape (CC70) | Arpeggiator octaves (CC106) |
+| D# | Sweep (CC78) | Chord (CC107) |
+| E | Decay (CC75) | Scale (CC108) |
+| F | Vibrato depth (CC1) | Scale root (CC109) |
+| F# | Vibrato rate (CC76) | Tempo (CC110) |
+| G | Sustain (CC64) | Kit channel (CC111) |
+| G# | Instrument or preset | NES channel (CC102) |
+| A | Save preset (CC112) | Game Boy channel (CC103) |
+| A# | Kit volume | Forget this keyboard's knobs |
+| B | Learn | The knob's own CC |
+
+- A knob learned to a setting changes it on the channel the knob sends on, as the setting's own CC would. Kit volume goes to the kit's channel wherever the knob is, so the drums can be turned down while playing the chips.
+- Instrument or preset: turning the knob steps through the 9 instruments and then the 16 presets, skipping the programs in between that choose nothing.
+- The channel settings (kit, NES and Game Boy channel) are spread over the knob's turn, so the whole turn reaches every channel.
+- A keyboard plugged into the synth's USB port (host mode) keeps a map of its own, found again by its USB product name, for up to 4 keyboards; when a fifth learns, the one learned longest ago is forgotten. Everything else (the TRS jack, Bluetooth, a computer) shares one map, which a keyboard on the USB port also uses until it learns something.
+- CC120 to CC127 (all notes off and the like) always do what they say and can't be learned.
+- Knobs set to relative (endless knobs that send "up" and "down" in place of a value) don't work: set them to absolute.
+- The MPK mini IV sends its DAW and transport buttons on USB MIDI ports of their own; the synth listens to its first port only, which carries the keys, pads, wheels, pedal and knobs. For its knobs and pads to reach the synth, use one of its user presets, not the DAW or Plugin preset.
+
 ### BLE pairing
 
 The first device to connect pairs. After that, only paired devices get in, unless BOOT is pressed: that opens pairing to a new device for 60 s. The LED shows the state:
@@ -252,6 +291,8 @@ The first device to connect pairs. After that, only paired devices get in, unles
 | Fast blue blink | Pairing is open |
 | Steady blue | A device is connected |
 | Off | Waiting for a paired device |
+| Steady yellow | Knob learn is held |
+| Green flash | Something was saved: a preset or a learned knob |
 
 If the device disconnects, every note stops.
 
@@ -274,6 +315,8 @@ Power needs care. As a host, the synth must put 5 V on the port for the keyboard
 
 [`tools/gb_check/check.sh`](tools/gb_check/check.sh) checks the Game Boy engine and the layer that runs both chips: pitch, wave shapes, panning, sweep, noise, decay, the channel CCs, and that the NES engine comes through that layer unchanged. Give it a file name (`check.sh tune.wav`) and it also writes a short tune on both chips to listen to; a second name (`check.sh tune.wav tune.mid`) also saves the MIDI the tune was played from.
 
+[`tools/controls_check/check.sh`](tools/controls_check/check.sh) checks the keyboard controls: knob learn in either order, the setting each key picks, the knob ranges, a map for each keyboard found again by name, the MPK mini IV's ports, and the maps saved and loaded again.
+
 [`tools/perform_check/check.sh`](tools/perform_check/check.sh) checks the playing layer. First it checks the layer's MIDI against a stand-in for the chips that records what it is sent and when: note order and timing, MIDI clock, the pedal, the scale, chords, instruments, the kit and presets. Then it runs the real chips behind the layer. It checks that with nothing set the sound is the same, sample for sample, as the chips alone, and that the engines go back to their power-on settings after an instrument. It also checks that the kit sounds on both chips, and that a voice it used sounds afterwards as it did before. It also has three other uses:
 
 - `check.sh play song.mid song.wav` plays any MIDI file through the whole chain into a WAV, arpeggiator and all, as the synth would play it.
@@ -290,7 +333,8 @@ The tunes are in [`examples/`](examples/), as MIDI files to play into the synth 
 
 ## Still to decide
 
-- The CC numbers for playing (CC104–112) are placeholders. The keyboard controls still to come (a default map, knob learn) may move them.
+- The CC numbers for playing (CC104–113) are kept as they are for now. They sit in MIDI's undefined range, and knob learn means no keyboard has to send them.
+- Ready-made knob maps for particular keyboards. The factory knob CCs of the MPK mini IV and the M-VAVE SMK-25 and SMK-37 aren't in the MPK's manual, and no manual for the SMK keyboards turned up; with them, each could come with its knobs already set up.
 - Arpeggio steps on the NES pulses start the pulse's wave over, as a new note does on the real chip, which may buzz faintly at the fastest rates. A small hook in the NES engine could change the pitch without that, and The_SynthNES would still sound the same: to decide after listening on the hardware.
 - Whether the synth should come back at power-on as it was left (instruments, arpeggiator, scale, tempo), not only with presets.
 - USB power on the board: the mode switch should also switch 5 V to the port in host mode (a two-pole switch, one pole to GPIO8 and one for VBUS), in place of the bridged USB-OTG pads. Either a wire from the pads' port side, or a USB-A socket of its own for the keyboard on GPIO19/20; and where the switch goes on the case.

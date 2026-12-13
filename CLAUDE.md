@@ -54,6 +54,16 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   chosen preset (instrument PCs keep the slot). Saves go audio -> control through an SPSC outbox
   (`perform_preset_saved`); main.c writes the whole table as one NVS blob ("presets") at once and flashes the LED
   green (`panel_flash_saved`); `perform_preset_load` at boot checks each one.
+- `main/controls.c` (keyboard controls, MIDI task, plain C): every player message passes through it before
+  perform_midi. Per-CC map of functions (0 = pass); CC113 = learn (hold, turn a knob, press a key: note % 24 picks the
+  setting, table in controls.h/README; either order; keys while learning are swallowed with their note-offs).
+  Functions send the synth's own CCs (channel ones scaled to 0-13/0-16), Program Change (25 steps: 0-8, 16-31, sent
+  once per value), kit volume (CC7 on the kit channel). Maps: [0] shared (TRS, BLE, USB device, unlearned host
+  keyboards) + 4 per USB product name (copy of shared on first learn, oldest stamp replaced); one NVS blob "kmaps"
+  saved at once on change (green flash); LED yellow while learn held. Profiles by product-name prefix: MPK mini IV
+  takes cable 0 only (its ports 2-4 carry DAW/transport). usb_midi_host passes the device slot and gives
+  `usb_midi_host_product(slot)`; main.c polls names every 5 ms. CC120-127 always pass. Relative knobs unsupported.
+  `tools/controls_check/check.sh` (gcc, stub perform_kit_channel).
 - `tools/perform_check/check.sh`: logic checks against `spy_chips.cpp` (records what reaches the chips with sample
   times), then chain checks with the real chips (nothing set = bit-identical to chips alone; restore after
   instruments; kit sounds and the voices sound the same afterwards). `check.sh demo|kit-demo out.wav [out.mid]`,
@@ -85,8 +95,9 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
 ## Decisions
 - A live-play instrument, not a groovebox: no sequencer (sequence from a DAW or phone app). On top of the engines, in
   this order: instrument macros + arpeggiator (MIDI clock sync) + chord-per-key/scale, then drum kit, SFX, presets
-  (both done: perform.cpp); controls from the connected keyboard (default CC map, knob learn, host-mode auto-detect by product
-  name); optional daughter-board panels (SSD1306 + KY-040 encoders + buttons, or pots; GC9A01 later).
+  (both done: perform.cpp); controls from the connected keyboard (done: controls.c; knob learn, a map per USB product
+  name; the default map is the synth's own CCs, since no keyboard's factory knob CCs could be confirmed); optional
+  daughter-board panels (SSD1306 + KY-040 encoders + buttons, or pots; GC9A01 later).
 - Arp, chord and instrument settings are per MIDI channel; scale, root and tempo are global. Only user presets
   (programs 16-31, saved with CC112) and the engine/kit channels are kept in flash; everything else is power-on at
   power-on. Programs 9-15 and past 31 mean no instrument. Kit sounds are one-shot (note-offs ignored).
@@ -99,15 +110,19 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   The carrier board should switch VBUS with a second pole of the mode switch.
 
 ## Next
-1. Keyboard controls: default CC map, knob learn, host-mode auto-detect (MPK Mini IV, SMK25/37) by product name.
-2. Panel daughter boards: SSD1306 + KY-040 encoders + buttons, or pots; GC9A01 later. A panel menu could add preset
-   "save as" (now only: choose an empty preset or the current one, then CC112).
-3. Hardware bring-up: USB device (MIDI + sound input in a DAW) and host (MPK Mini IV), BLE, TRS. Listen for audio
-   glitches when NVS writes (preset save, channel save): flash writes stall the cache, and core 1 may run flash code.
-4. A 50 x 70 mm board for milling (rules as The_SynthNES's board), dev board antenna kept clear; then a case.
+1. Panel daughter boards: SSD1306 + KY-040 encoders + buttons, or pots; GC9A01 later. A panel menu could add preset
+   "save as" (now only: choose an empty preset or the current one, then CC112), and show knob learn.
+2. Hardware bring-up: USB device (MIDI + sound input in a DAW) and host (MPK Mini IV), BLE, TRS. Listen for audio
+   glitches when NVS writes (preset save, channel save, knob learn): flash writes stall the cache, and core 1 may run
+   flash code. Check the MPK mini IV's product string and that cable 0 is its "MIDI Port".
+3. A 50 x 70 mm board for milling (rules as The_SynthNES's board), dev board antenna kept clear; then a case.
 
 ## Later (open choices the user asked to keep, 2026-12-12)
-- CC104-112 are placeholder numbers; step 1 (keyboard controls) may remap them.
+- CC104-113 are placeholder numbers; kept through the keyboard-controls step (undefined range, and knob learn means no
+  keyboard must send them).
+- Built-in knob maps per keyboard need the factory knob CCs (MPK mini IV manual doesn't give them; no SMK-25/37 manual
+  found). The user could read them off with a MIDI monitor; profiles in controls.c take a cable mask today, a map
+  could be added.
 - Programs past 8 (and 9-15) mean no instrument; 16-31 are user presets. Fine for now, revisit if built-in presets come.
 - Power-on state: only presets and channels are kept; restoring the last playing state at power-on is undecided.
 - NES pulse arpeggio steps are note-off + note-on, which resets the pulse sequencer ($4003 behavior) and may buzz
