@@ -47,6 +47,7 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). The BLE MIDI, the TRS MIDI input an
 |---|---|
 | NES sound engine to the PCM5102A over I2S | Written, builds. Renders the same samples as The_SynthNES on a PC. |
 | Game Boy sound engine, mixed with the NES in stereo | Written, builds. Checked on a PC: pitch, shapes, sweep, noise, panning, channel CCs. |
+| Arpeggiator (with MIDI clock), chords, scale, sustain pedal, instruments | Written, builds. Checked on a PC: note order and timing, clock sync, macros, and no change to the sound with nothing set. |
 | TRS MIDI in (H11L1) | Written, builds |
 | BLE MIDI in, advertised as "Progestertone" | Written, builds |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
@@ -132,6 +133,53 @@ The NES engine is The_SynthNES's: the same map, CCs and SysEx master volume. The
 
 Like a real Game Boy, notes starting and stopping thump a little. Notes below the chip's range (the pulses reach down to C2, the wave to C1) play an octave up, as on the NES engine. The pitch sweep is on both pulses, where the real hardware has it on the first one only. The sound input over USB is mono: the two sides are mixed together.
 
+### Playing: arpeggiator, chords, scale and instruments
+
+A layer for live playing sits between the MIDI inputs and the sound chips. At its power-on settings it passes MIDI straight through, so the synth plays as before until one of these is used. Each CC's range is split evenly into its steps: CC104, with six, is off from 0 to 21, up from 22 to 42, and so on.
+
+On each MIDI channel:
+
+| Control | Effect |
+|---|---|
+| CC64 (sustain pedal) | Keys let go of keep sounding until the pedal lifts. It also latches the arpeggiator. |
+| CC104 | Arpeggiator: off, up, down, up and down, random, in the order played |
+| CC105 | Arpeggiator rate: 1/4, 1/8, 1/8 triplet, 1/16 (the power-on setting), 1/16 triplet or 1/32 of the tempo; or 15, 20, 30 or 60 notes a second, tied into one long note that changes pitch, as chip music does it |
+| CC106 | Arpeggiator range: 1 to 4 octaves |
+| CC107 | A chord on every key: off, major, minor, 7, maj7, m7, sus2, sus4, dim, aug, power (root, fifth, octave), octave, scale triad, scale 7th |
+| Program Change | Instrument; see the next table |
+
+On any MIDI channel:
+
+| Control | Effect |
+|---|---|
+| CC108 | Scale: off, major, minor, harmonic minor, dorian, phrygian, lydian, mixolydian, major pentatonic, minor pentatonic, blues. A key outside the scale plays the nearest note in it, or the lower one when two are equally near. The noise channels are left alone. |
+| CC109 | The scale's root: C to B |
+| CC110 | Tempo when no MIDI clock comes in: the value plus 60, so 60 to 187 bpm (120 at power-on) |
+
+How these play together:
+
+- Each voice on the chips plays one note at a time. So with the arpeggiator off, a chord plays as the chip chord: its notes one after another, a frame (1/60 s) each. With the arpeggiator on, the chord's notes join the arpeggio.
+- The scale chords build the chord from the scale's own notes, so the white keys in C major give C major, D minor, E minor and so on. With no scale chosen they use the major scale on the root.
+- An arpeggio starts on the first key at once. At tempo rates each note sounds for 3/4 of its step, and each starts the instrument over. At the fast rates the notes are tied: the instrument carries on through them.
+- MIDI clock from a computer, phone or drum machine sets the tempo, and tempo-rate arpeggios step on its beat. Start sends them back to their first note on the next downbeat. If the clock stops, they carry on at its last tempo.
+- CC120 or CC123 on a channel stops its arpeggio too, as does unplugging or disconnecting the keyboard or computer.
+
+The instruments are made of macros: short lists of volume, duty, pitch-step and fine-pitch values, one per frame, the way chip-music trackers build instruments.
+
+| Program | Instrument | Sound |
+|---|---|---|
+| 0 | None | The power-on setting: no macros |
+| 1 | Pluck | Falls to a quarter of its volume and holds there; fades out when the key is let go |
+| 2 | Soft | Swells in over a quarter of a second; fades out when let go |
+| 3 | PWM | The duty sweeps between 12.5 and 50 % and back, over and over |
+| 4 | Blip | An octave up for two frames, then the note |
+| 5 | Vibrato | Plain for a third of a second, then vibrato |
+| 6 | Rise | Slides up two semitones into the note |
+| 7 | Tremolo | The volume wavers; fades out when let go |
+| 8 | Shapes | On the wave channel, steps through all eight shapes; on the pulses, through the four duties |
+
+Program numbers past 8 choose None. While an instrument that shapes the volume is chosen (Pluck, Soft, Blip, Tremolo), the chip's own decay is held at full and CC75 is kept for later; the same goes for CC70 under PWM and Shapes. Changing the instrument brings back what was set before, or the engine's power-on setting. Vibrato and Rise move the pitch the way the pitch bend does, so the two add together, within the bend's ±2 semitones.
+
 ### BLE pairing
 
 The first device to connect pairs. After that, only paired devices get in, unless BOOT is pressed: that opens pairing to a new device for 60 s. The LED shows the state:
@@ -162,9 +210,19 @@ Power needs care. As a host, the synth must put 5 V on the port for the keyboard
 
 [`tools/engine_check/check.sh`](tools/engine_check/check.sh) builds The_SynthNES's PC simulator and this engine, plays both the same MIDI and checks that the samples are identical. Run it after changing either copy of the engine. It looks for The_SynthNES in the folder next to this one; set `SYNTHNES` to its path if it is elsewhere.
 
-[`tools/gb_check/check.sh`](tools/gb_check/check.sh) checks the Game Boy engine and the layer that runs both chips: pitch, wave shapes, panning, sweep, noise, decay, the channel CCs, and that the NES engine comes through that layer unchanged. Give it a file name (`check.sh tune.wav`) and it also writes a short tune on both chips to listen to; a second name (`check.sh tune.wav tune.mid`) also saves the MIDI the tune was played from. `check.sh play song.mid song.wav` plays any MIDI file through both chips into a WAV, without the checks.
+[`tools/gb_check/check.sh`](tools/gb_check/check.sh) checks the Game Boy engine and the layer that runs both chips: pitch, wave shapes, panning, sweep, noise, decay, the channel CCs, and that the NES engine comes through that layer unchanged. Give it a file name (`check.sh tune.wav`) and it also writes a short tune on both chips to listen to; a second name (`check.sh tune.wav tune.mid`) also saves the MIDI the tune was played from.
 
-That tune is in [`examples/`](examples/): [`chip-demo.mid`](examples/chip-demo.mid) to play into the synth, from a DAW or a phone, and [`chip-demo.flac`](examples/chip-demo.flac) to hear what it should sound like. The MIDI file sets the NES engine to channel 1 and the Game Boy engine to channel 5 when it starts, then plays the Game Boy lead on channel 5, the wave bass on 7 and the noise hats on 8, with the NES triangle (channel 3) and pulse (channel 1) joining halfway.
+[`tools/perform_check/check.sh`](tools/perform_check/check.sh) checks the playing layer. First it checks the layer's MIDI against a stand-in for the chips that records what it is sent and when: note order and timing, MIDI clock, the pedal, the scale, chords and instruments. Then it runs the real chips behind the layer, checking that with nothing set the sound is the same, sample for sample, as the chips alone, and that the engines go back to their power-on settings after an instrument. It also has two other uses:
+
+- `check.sh play song.mid song.wav` plays any MIDI file through the whole chain into a WAV, arpeggiator and all, as the synth would play it.
+- `check.sh demo tune.wav tune.mid` writes a tune that uses the arpeggiator, chords, the scale and instruments, and its MIDI.
+
+Both tunes are in [`examples/`](examples/), as MIDI files to play into the synth from a DAW or a phone, and as FLAC recordings of how they should sound. Each MIDI file starts by setting the NES engine to channel 1 and the Game Boy engine to channel 5, so the synth needs nothing set beforehand.
+
+| Tune | What plays |
+|---|---|
+| [`chip-demo`](examples/chip-demo.mid) ([listen](examples/chip-demo.flac)) | Game Boy lead on channel 5, wave bass on 7, noise hats on 8; the NES triangle (3) and pulses (1) join halfway |
+| [`arp-demo`](examples/arp-demo.mid) ([listen](examples/arp-demo.flac)) | A minor at 120 bpm. The Game Boy pulses arpeggiate held triads up and down over two octaves (Pluck); the NES pulses play scale-triad chip chords on the offbeats (Pluck); triangle bass; Game Boy noise drums; the second time round, a tune on the wave (Vibrato). It ends on a chip chord with Tremolo, fading as it is let go. |
 
 ## Still to decide
 

@@ -40,6 +40,12 @@ void chips_knob(int knob, int value);
 /* Releases every voice of both engines. */
 void chips_all_notes_off(void);
 
+/* Sets a CC on one MIDI channel (0-15) back to where each engine on that
+ * channel starts at power-on: CC7 volume, CC70 duty or wave shape, CC75
+ * decay. The engines start in different places (the Game Boy's decay is
+ * faster), so one CC value can't do it. Sent as from src. */
+void chips_default_cc(synth_src_t src, uint8_t channel, uint8_t cc);
+
 /* Each engine's first MIDI channel (1-13, 0 = off), as last set. */
 void chips_channels(uint8_t *nes_channel, uint8_t *gb_channel);
 

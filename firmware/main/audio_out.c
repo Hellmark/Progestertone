@@ -7,7 +7,7 @@
 #include "esp_cpu.h"
 #include "esp_log.h"
 #include "sdkconfig.h"
-#include "chips.h"
+#include "perform.h"
 #include "usb_device.h"
 
 /* Frames made per pass. With 4 DMA buffers of the same size, sound leaves
@@ -38,7 +38,7 @@ static void audio_task(void *arg)
 #endif
         for (int i = 0; i < BLOCK_FRAMES; i++) {
             int32_t l, r;
-            chips_render(&l, &r);
+            perform_render(&l, &r);
             buf[2 * i] = l;
             buf[2 * i + 1] = r;
             usb_audio_push((l >> 1) + (r >> 1)); /* the USB sound input is mono */

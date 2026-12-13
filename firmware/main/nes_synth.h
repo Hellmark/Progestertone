@@ -26,6 +26,7 @@ typedef enum {
     SYNTH_SRC_TRS,
     SYNTH_SRC_BLE,
     SYNTH_SRC_USB,
+    SYNTH_SRC_SELF, /* made by the synth itself: arpeggiator steps, instrument macros */
     SYNTH_SRC_COUNT
 } synth_src_t;
 

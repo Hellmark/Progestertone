@@ -27,8 +27,24 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   Both engines always render (an engine switched off fades, no click); NES samples pass through untouched and GB is
   added in int64 and clipped, so `nes_synth.cpp` and engine_check stay valid. main.c saves the channels in NVS
   ("chips": nes_ch, gb_ch) 2 s after they stop changing; menuconfig gives the defaults (1 and 5).
-- `tools/gb_check/check.sh [tune.wav]`: PC checks for gb_synth + chips (pitch, shapes, pan, sweep, noise, decay,
-  channel CCs, NES bit-exact through chips), optional demo WAV. Run after touching either.
+- `tools/gb_check/check.sh [tune.wav [tune.mid]]`: PC checks for gb_synth + chips (pitch, shapes, pan, sweep, noise,
+  decay, channel CCs, NES bit-exact through chips), optional demo WAV + its MIDI. Run after touching either.
+- `main/perform.cpp`: the playing layer above chips: arpeggiator (CC104 mode, CC105 rate, CC106 octaves; MIDI clock or
+  internal tempo CC110), chord per key (CC107; with the arp off = "chip chord", a frame a note, tied), scale (CC108 +
+  root CC109, global, skips noise channels), sustain pedal (CC64, also latches the arp), instruments by Program Change
+  (FamiTracker-style macros: volume, duty as CC70 values, arp, relative pitch; loop + release points). Plays the
+  engines with MIDI only (CC7 x sqrt(macro/15), CC70, pitch bend, note off+on for arp steps), so nes_synth.cpp stays
+  untouched; made messages go as SYNTH_SRC_SELF. Runs in the audio task: the control calls push onto a lock-free SPSC
+  queue (perform_midi/_knob/_midi_reset/_all_notes_off return false when full; main.c retries), perform_render drains
+  it before each sample, so arp steps and macro frames are sample-exact and only the audio task touches the engines.
+  Timers are skipped until the next due sample (`findDue`). Leaving an instrument restores the player's CC7/70/75/bend,
+  or `chips_default_cc` (each engine's power-on value: NES and GB decay differ).
+- `tools/perform_check/check.sh`: logic checks against `spy_chips.cpp` (records what reaches the chips with sample
+  times), then chain checks with the real chips (nothing set = bit-identical to chips alone; restore after
+  instruments). `check.sh demo out.wav [out.mid]`, `check.sh play in.mid out.wav` (any MIDI file through the whole
+  chain). Engines can only init once per process (the audio side keeps trigger counts), so the chain tool forks a child
+  per render. `tools/common/smf.h`: WAV and MIDI file read/write for the tools.
+- `examples/`: chip-demo and arp-demo as .mid (sets CC102/103 first) and .flac. Regenerate after sound changes.
 - `main/usb_device.c`: esp_tinyusb 3.x device with our own descriptors (VID 0x303A, PID 0x4008, IAD/MISC class):
   TinyUSB's MIDI class plus The_SynthNES's UAC1 sound input (`usb_audio.cpp`) ported as an app class driver
   (`usbd_app_driver_get_cb`), descriptor byte for byte. The audio task pushes every sample into an SPSC ring; the
@@ -40,8 +56,9 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   changed: it takes midi_parser pieces (whole messages, SysEx in 3-byte pieces) with SysEx state per source, and duo mode
   is a runtime setting. Run `tools/engine_check/check.sh` after touching either copy, and fix sound bugs in both.
 - Tasks: audio on core 1 alone (priority 20, 64-frame blocks, 4 DMA buffers, I2S 32-bit Philips, no MCLK). MIDI task on
-  core 0: one queue fed by the TRS and BLE callbacks, so the synth's settings have one writer; it also polls the knobs and
-  the BLE connection every 5 ms (BLE drop = all notes off). NimBLE pinned to core 0. FreeRTOS at 1000 Hz.
+  core 0: one queue fed by the TRS, BLE and USB callbacks, handed on to perform's queue, which the audio task drains
+  before each sample (so the engines' settings have one writer, the audio task); it also polls the knobs, the USB
+  switch and the BLE/USB connections every 5 ms (a drop = all notes off). NimBLE pinned to core 0. FreeRTOS at 1000 Hz.
 - Settings in `idf.py menuconfig` under "Progestertone" (`CONFIG_PROGESTERTONE_*`). Pins (defaults, all on the dev board's
   left row): knobs GPIO4/5/6 (ADC1), I2S BCK 15 / DIN 16 / LCK 17, MIDI in 18, USB switch 8, BOOT = pairing, LED 48.
 - BLE names (user's choice): short name "PRGSTRT1" in the advertisement (flags 3 + 128-bit UUID 18 + name 10 = all
@@ -50,10 +67,12 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
 - Builds with no warnings (switch and fixed-host configs both checked); not run on hardware.
 
 ## Decisions
-- A live-play instrument, not a groovebox: no sequencer (sequence from a DAW or phone app). Planned on top of the
-  engines, in this order: instrument macros + arpeggiator (MIDI clock sync) + chord-per-key/scale; drum kit, SFX,
-  presets; controls from the connected keyboard (default CC map, knob learn, host-mode auto-detect by product name);
-  optional daughter-board panels (SSD1306 + KY-040 encoders + buttons, or pots; GC9A01 later).
+- A live-play instrument, not a groovebox: no sequencer (sequence from a DAW or phone app). On top of the engines, in
+  this order: instrument macros + arpeggiator (MIDI clock sync) + chord-per-key/scale (done: perform.cpp); drum kit,
+  SFX, presets; controls from the connected keyboard (default CC map, knob learn, host-mode auto-detect by product
+  name); optional daughter-board panels (SSD1306 + KY-040 encoders + buttons, or pots; GC9A01 later).
+- Arp, chord and instrument settings are per MIDI channel; scale, root and tempo are global. None are saved yet
+  (presets come with step 3). Program numbers past the last instrument mean none.
 - Two engines on four channels each, moved by one CC per engine (not per voice). Same channels = layered.
 - ESP32-S3 over the original ESP32: native USB (USB MIDI, USB sound input, USB host) beats Classic Bluetooth headphones.
 - USB: both device (USB MIDI + USB Audio Class sound input, as The_SynthNES) and host (keyboard such as the MPK Mini IV
@@ -63,6 +82,6 @@ An NES 2A03 synth on an ESP32-S3, the sibling of ~/Code/The_SynthNES (the Raspbe
   The carrier board should switch VBUS with a second pole of the mode switch.
 
 ## Next
-1. Instrument macros, arpeggiator, chord-per-key and scale (above the engines, not inside nes_synth.cpp).
+1. Drum kit (noise and triangle drums on keys), SFX, presets (saved settings per channel).
 2. Hardware bring-up: USB device (MIDI + sound input in a DAW) and host (MPK Mini IV), BLE, TRS.
 3. A 50 x 70 mm board for milling (rules as The_SynthNES's board), dev board antenna kept clear; then a case.

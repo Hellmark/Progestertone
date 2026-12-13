@@ -67,6 +67,25 @@ void chips_all_notes_off(void) {
   gb_all_notes_off();
 }
 
+// The CC values that give each engine's power-on settings (nes_synth's and gb_synth's init)
+static uint8_t nesDefault(uint8_t cc) { return cc == 70 ? 64 : cc == 75 ? 64 : 127; }       // duty 2, decay 8
+static uint8_t gbDefault(uint8_t cc, uint8_t voice) {
+  if (cc == 70) return voice == 2 ? 0 : 64;                                                // wave: shape 0; pulses: duty 2
+  return cc == 75 ? 16 : 127;                                                              // decay 1
+}
+
+void chips_default_cc(synth_src_t src, uint8_t channel, uint8_t cc) {
+  if (cc != 7 && cc != 70 && cc != 75) return;
+  if (nesBase != NONE && channel >= nesBase && channel <= nesBase + 3) {
+    uint8_t m[3] = {(uint8_t)(0xB0 | (channel - nesBase)), cc, nesDefault(cc)};
+    synth_midi(src, m, 3);
+  }
+  if (gbBase != NONE && channel >= gbBase && channel <= gbBase + 3) {
+    uint8_t m[3] = {(uint8_t)(0xB0 | (channel - gbBase)), cc, gbDefault(cc, (uint8_t)(channel - gbBase))};
+    gb_midi(src, m, 3);
+  }
+}
+
 void chips_channels(uint8_t *nes_channel, uint8_t *gb_channel) {
   *nes_channel = valueFromBase(nesBase);
   *gb_channel = valueFromBase(gbBase);

@@ -1,13 +1,16 @@
 /* Progestertone: The_SynthNES's NES synth on an ESP32-S3.
  *
  *   TRS jack (H11L1) --\
- *   BLE MIDI ----------+--> queue --> MIDI task (core 0) --> chips (NES + Game Boy) --> audio task (core 1) --> I2S --> PCM5102A
- *   USB MIDI ----------/    (it also reads the knobs                                              \
- *   (computer or keyboard)   and the USB switch)                                                   +--> USB sound input
+ *   BLE MIDI ----------+--> queue --> MIDI task (core 0) --> perform's queue --> audio task (core 1) --> I2S --> PCM5102A
+ *   USB MIDI ----------/    (it also reads the knobs           perform: arpeggiator,  \
+ *   (computer or keyboard)   and the USB switch)               chords, instruments     +--> USB sound input
+ *                                                              chips: NES + Game Boy
  *
- * Each MIDI source only puts its messages on the queue, so the synth's
- * settings have one writer: the MIDI task. The audio task has core 1 to
- * itself.
+ * Each MIDI source only puts its messages on the queue, and the MIDI task
+ * hands them on to perform's own queue, which the audio task reads before
+ * every sample: so the synth's settings have one writer, the audio task,
+ * and arpeggio steps and macros are timed to the sample. The audio task has
+ * core 1 to itself.
  *
  * The native USB port is one or the other, chosen by a switch when the
  * synth starts: a device for a computer (USB MIDI in and a sound input),
@@ -27,7 +30,7 @@
 #include "audio_out.h"
 #include "ble_midi.h"
 #include "knobs.h"
-#include "chips.h"
+#include "perform.h"
 #include "panel.h"
 #include "trs_midi_in.h"
 #include "usb_device.h"
@@ -93,6 +96,29 @@ static void on_usb_host_midi(uint8_t cable, const uint8_t *bytes, int len, void 
     enqueue(SYNTH_SRC_USB, bytes, len);
 }
 
+/* perform's queue is read every sample, so a full one has room again
+ * within a millisecond. */
+static void to_synth(synth_src_t src, const uint8_t *bytes, int len)
+{
+    while (!perform_midi(src, bytes, len)) {
+        vTaskDelay(1);
+    }
+}
+
+static void reset_source(synth_src_t src)
+{
+    while (!perform_midi_reset(src)) {
+        vTaskDelay(1);
+    }
+}
+
+static void all_notes_off(void)
+{
+    while (!perform_all_notes_off()) {
+        vTaskDelay(1);
+    }
+}
+
 /* ---- the USB mode switch ---- */
 
 #if CONFIG_PROGESTERTONE_USB_SWITCH_GPIO >= 0
@@ -134,7 +160,7 @@ static void usb_switch_poll(void)
         return;
     }
     ESP_LOGI(TAG, "USB switch flipped: restarting as a USB %s", s_usb_host ? "device" : "host");
-    chips_all_notes_off();
+    all_notes_off();
     vTaskDelay(pdMS_TO_TICKS(20)); /* so the DAC stops on silence, not mid-note */
     esp_restart();
 #endif
@@ -199,7 +225,7 @@ static void channels_poll(void)
     static bool started;
     static TickType_t changed_at;
     uint8_t nes, gb;
-    chips_channels(&nes, &gb);
+    perform_channels(&nes, &gb);
     if (!started) {
         started = true;
         seen_nes = saved_nes = nes;
@@ -236,7 +262,7 @@ static void midi_task(void *arg)
     midi_msg_t m;
     for (;;) {
         if (xQueueReceive(s_queue, &m, pdMS_TO_TICKS(POLL_MS)) == pdTRUE) {
-            chips_midi((synth_src_t)m.src, m.bytes, m.len);
+            to_synth((synth_src_t)m.src, m.bytes, m.len);
         }
         if (xTaskGetTickCount() - last_poll < pdMS_TO_TICKS(POLL_MS)) {
             continue;
@@ -248,8 +274,8 @@ static void midi_task(void *arg)
         /* The BLE central went away: don't leave its notes playing. */
         bool ble_connected = ble_midi_status().connected;
         if (ble_was_connected && !ble_connected) {
-            chips_midi_reset(SYNTH_SRC_BLE);
-            chips_all_notes_off();
+            reset_source(SYNTH_SRC_BLE);
+            all_notes_off();
         }
         ble_was_connected = ble_connected;
 
@@ -257,8 +283,8 @@ static void midi_task(void *arg)
          * was unplugged. */
         int usb_now = usb_attached();
         if (usb_now < usb_was_attached) {
-            chips_midi_reset(SYNTH_SRC_USB);
-            chips_all_notes_off();
+            reset_source(SYNTH_SRC_USB);
+            all_notes_off();
         }
         usb_was_attached = usb_now;
         usb_switch_poll();
@@ -290,7 +316,7 @@ void app_main(void)
 
     uint8_t nes_ch, gb_ch;
     channels_load(&nes_ch, &gb_ch);
-    chips_init(CONFIG_PROGESTERTONE_DUO_MODE, nes_ch, gb_ch);
+    perform_init(CONFIG_PROGESTERTONE_DUO_MODE, nes_ch, gb_ch);
     log_channels(nes_ch, gb_ch);
     ESP_ERROR_CHECK(audio_out_start(CONFIG_PROGESTERTONE_I2S_BCK_GPIO, CONFIG_PROGESTERTONE_I2S_LCK_GPIO,
                                     CONFIG_PROGESTERTONE_I2S_DIN_GPIO));

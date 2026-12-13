@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include "esp_adc/adc_oneshot.h"
 #include "esp_log.h"
-#include "chips.h"
+#include "perform.h"
 
 #define MOVE_THRESHOLD 40    /* out of 4095 */
 #define SMOOTHING      0.15f /* share of each new reading taken in */
@@ -66,9 +66,8 @@ void knobs_poll(void)
         }
         k->smooth += SMOOTHING * ((float)raw - k->smooth);
         int value = (int)k->smooth;
-        if (abs(value - k->applied) > MOVE_THRESHOLD) {
-            k->applied = value;
-            chips_knob(i, value);
+        if (abs(value - k->applied) > MOVE_THRESHOLD && perform_knob(i, value)) {
+            k->applied = value; /* a full queue: tried again next time round */
         }
     }
 }
