@@ -1,0 +1,6 @@
+(version 1)
+# The USB-A socket's middle pins are 2.0 mm apart, so their oval pads are
+# 1.6 mm across: 0.3 mm of copper ring either side of the hole there.
+(rule "USB-A pins"
+  (condition "A.Parent == 'J3'")
+  (constraint annular_width (min 0.3mm)))
