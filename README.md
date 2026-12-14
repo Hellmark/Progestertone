@@ -51,7 +51,7 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). How the code fits together, the des
 | Drum and sound-effect kit, presets kept in flash | Written, builds. Checked on a PC: what each hit plays and when, the chips' voices given back afterwards, presets saved and recalled. |
 | Keyboard controls: knob learn, a map for each keyboard | Written, builds. Checked on a PC: learning, the settings each key picks, maps per keyboard, saving. |
 | TRS MIDI in (H11L1) | Written, builds |
-| BLE MIDI in, advertised as "Progestertone" | Written, builds |
+| BLE MIDI in, advertised as "Progestertone" | Runs on the board: pairs with a Linux computer, and notes sent over Bluetooth play in tune with no dropouts. |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
 | Panel board: a screen and four push encoders, with pages of settings | Written, builds; off by default. Checked on a PC: what each encoder sends, saving a preset, and that every value fits on the screen. Its hub board is drawn, not milled yet. |
 | USB MIDI and USB sound input, or USB host, with a switch | USB device runs on the board: it shows up as "Progestertone", a MIDI port and a 48 kHz mono sound input; notes sent to it come back in tune with no dropouts. USB host not run yet. |

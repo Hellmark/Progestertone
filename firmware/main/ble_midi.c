@@ -25,9 +25,9 @@ static const char *TAG = "ble_midi";
 /* 03B80E5A-EDE8-4B33-A751-6CE34EC4C700, bytes reversed */
 static const ble_uuid128_t s_svc_uuid = BLE_UUID128_INIT(
     0x00, 0xC7, 0xC4, 0x4E, 0xE3, 0x6C, 0x51, 0xA7, 0x33, 0x4B, 0xE8, 0xED, 0x5A, 0x0E, 0xB8, 0x03);
-/* 7772E5DB-3868-4112-A1A9-B2669D106BF3, bytes reversed */
+/* 7772E5DB-3868-4112-A1A9-F2669D106BF3, bytes reversed */
 static const ble_uuid128_t s_chr_uuid = BLE_UUID128_INIT(
-    0xF3, 0x6B, 0x10, 0x9D, 0x66, 0xB2, 0xA9, 0xA1, 0x12, 0x41, 0x68, 0x38, 0xDB, 0xE5, 0x72, 0x77);
+    0xF3, 0x6B, 0x10, 0x9D, 0x66, 0xF2, 0xA9, 0xA1, 0x12, 0x41, 0x68, 0x38, 0xDB, 0xE5, 0x72, 0x77);
 
 static uint8_t s_own_addr_type;
 static uint16_t s_val_handle;
@@ -95,6 +95,15 @@ static int chr_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt 
     return 0;
 }
 
+/* Device Information: who made it and what it is, as the USB device says. */
+static int info_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+    (void)conn;
+    (void)attr;
+    const char *text = arg;
+    return os_mbuf_append(ctxt->om, text, strlen(text)) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+}
+
 static const struct ble_gatt_svc_def s_svcs[] = {
     {
         .type = BLE_GATT_SVC_TYPE_PRIMARY,
@@ -105,6 +114,25 @@ static const struct ble_gatt_svc_def s_svcs[] = {
                 .access_cb = chr_access,
                 .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE_NO_RSP | BLE_GATT_CHR_F_NOTIFY,
                 .val_handle = &s_val_handle,
+            },
+            {0},
+        },
+    },
+    {
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = BLE_UUID16_DECLARE(0x180A), /* Device Information */
+        .characteristics = (struct ble_gatt_chr_def[]) {
+            {
+                .uuid = BLE_UUID16_DECLARE(0x2A29), /* Manufacturer Name */
+                .access_cb = info_access,
+                .arg = (void *)"Hellmark",
+                .flags = BLE_GATT_CHR_F_READ,
+            },
+            {
+                .uuid = BLE_UUID16_DECLARE(0x2A24), /* Model Number */
+                .access_cb = info_access,
+                .arg = (void *)"Progestertone",
+                .flags = BLE_GATT_CHR_F_READ,
             },
             {0},
         },
