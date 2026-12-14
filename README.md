@@ -54,7 +54,7 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). How the code fits together, the des
 | BLE MIDI in, advertised as "Progestertone" | Written, builds |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
 | Panel board: a screen and four push encoders, with pages of settings | Written, builds; off by default. Checked on a PC: what each encoder sends, saving a preset, and that every value fits on the screen. Its hub board is drawn, not milled yet. |
-| USB MIDI and USB sound input, or USB host, with a switch | Written, builds |
+| USB MIDI and USB sound input, or USB host, with a switch | USB device runs on the board: it shows up as "Progestertone", a MIDI port and a 48 kHz mono sound input; notes sent to it come back in tune with no dropouts. USB host not run yet. |
 
 ### Pins
 
@@ -89,7 +89,7 @@ idf.py build
 idf.py -p PORT flash monitor
 ```
 
-PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux. Settings live in `idf.py menuconfig` under "Progestertone":
+PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux. The right port also flashes while it shows up as "USB JTAG/serial" (a blank board, or one in download mode), but `idf.py flash` then leaves the board waiting in download mode: start it with `python -m esptool --chip esp32s3 -p PORT --after watchdog-reset read-mac`, or unplug it and plug it back in. Settings live in `idf.py menuconfig` under "Progestertone":
 
 | Setting | Default |
 |---|---|
