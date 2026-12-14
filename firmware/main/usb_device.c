@@ -42,6 +42,7 @@ enum { ITF_AUDIO_CONTROL, ITF_AUDIO_STREAMING, ITF_MIDI_CONTROL, ITF_MIDI_STREAM
 #define EP_MIDI_IN  0x81
 #define EP_AUDIO_IN 0x82
 #define STR_NAME    1
+#define STR_MAKER   2
 
 #define SAMPLES_PER_MS 48
 #define MAX_PACKET     ((SAMPLES_PER_MS + 1) * 3) /* 49 samples x 3 bytes */
@@ -62,7 +63,7 @@ static const tusb_desc_device_t s_device_desc = {
     .idVendor = USB_VID,
     .idProduct = USB_PID,
     .bcdDevice = 0x0100,
-    .iManufacturer = 0,
+    .iManufacturer = STR_MAKER,
     .iProduct = STR_NAME,
     .iSerialNumber = 0,
     .bNumConfigurations = 1,
@@ -101,9 +102,10 @@ static const uint8_t s_config_desc[] = {
 };
 _Static_assert(sizeof(s_config_desc) == CONFIG_LEN, "configuration descriptor length");
 
-static const char *s_strings[2] = {
+static const char *s_strings[3] = {
     (const char[]){0x09, 0x04}, /* English (US) */
     NULL,                       /* STR_NAME, set at start */
+    "Hellmark",                 /* STR_MAKER */
 };
 
 /* ---- MIDI from the computer ----------------------------------------- */
@@ -347,7 +349,7 @@ esp_err_t usb_device_start(const char *name, usb_device_midi_cb_t cb, void *arg)
     cfg.task = TINYUSB_TASK_CUSTOM(USB_TASK_STACK, USB_TASK_PRIORITY, USB_TASK_CORE);
     cfg.descriptor.device = &s_device_desc;
     cfg.descriptor.string = s_strings;
-    cfg.descriptor.string_count = 2;
+    cfg.descriptor.string_count = 3;
     cfg.descriptor.full_speed_config = s_config_desc;
     esp_err_t err = tinyusb_driver_install(&cfg);
     if (err == ESP_OK) {
