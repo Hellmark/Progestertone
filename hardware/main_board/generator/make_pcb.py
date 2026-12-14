@@ -11,10 +11,7 @@ from design import (COMP, BOARD_W, BOARD_H, ROUTE_ORDER, TRACK_W, CLEARANCE, PAD
                     EDGE_CLEAR, HOLE_CLEAR, KEEPOUT, FLAT_PARTS, PAD_SIZE, DRILL_KEEP, DEV_PIN_NAMES,
                     OUT_L, OUT_R, OUT_R_PINS, DEV_PINS, pin_y, dev_net, DEV_X, DEV_Y, USB_X, USB_Y, R2_X)
 
-OX, OY = 100.0, 100.0
-# The narrowest copper the mill leaves (a 0.4 mm cutter): the top plane has
-# necks of 0.54 mm between holes 2.54 mm apart, which mill fine.
-MIN_COPPER = 0.5          # board origin on the KiCad sheet
+OX, OY = 100.0, 100.0          # board origin on the KiCad sheet
 G = 0.25                        # router grid (mm)
 CLR = CLEARANCE
 MARGIN = 0.05
@@ -127,6 +124,12 @@ for ref, fp in fps.items():
 # The USB-A's two shell tabs (both SH) are joined through the shell: tell KiCad,
 # so the checks don't ask for a second connection on the board.
 fps['J3'].SetDuplicatePadNumbersAreJumpers(True)
+# Its GND pin and tabs join the bottom GND copper solidly, not by thermal
+# spokes: the track between them bends inside a tab's spoke gap, and the copper
+# there would come out narrower than a track.
+for p in fps['J3'].Pads():
+    if p.GetNetname() == 'GND':
+        p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 
 # ---------------------------------------------------------------- router (bottom layer = 1)
 NX, NY = int(round(BOARD_W / G)) + 1, int(round(BOARD_H / G)) + 1
@@ -370,7 +373,7 @@ def zone(layers, poly, net=None, keepout=False, pads=pcbnew.ZONE_CONNECTION_THER
         z.SetIsRuleArea(True); z.SetDoNotAllowZoneFills(True)
         z.SetDoNotAllowTracks(True); z.SetDoNotAllowVias(True); z.SetDoNotAllowPads(False); z.SetDoNotAllowFootprints(False)
     else:
-        z.SetNet(nets[net]); z.SetLocalClearance(mm(CLR)); z.SetMinThickness(mm(MIN_COPPER))
+        z.SetNet(nets[net]); z.SetLocalClearance(mm(CLR)); z.SetMinThickness(mm(W))
         z.SetPadConnection(pads)
         z.SetThermalReliefGap(mm(0.5)); z.SetThermalReliefSpokeWidth(mm(0.6))
         # Keep copper islands: isolation milling leaves them anyway, and clearing
@@ -424,7 +427,7 @@ d = json.load(open(pro))
 r = d['board']['design_settings']['rules']
 r.update(min_clearance=CLR, min_track_width=W, min_copper_edge_clearance=EDGE_CLEAR, min_hole_clearance=HOLE_CLEAR,
          min_through_hole_diameter=0.8, min_via_diameter=VIA_D, min_via_annular_width=0.4,
-         min_hole_to_hole=0.5, min_connection=MIN_COPPER)
+         min_hole_to_hole=0.5, min_connection=W)
 nc0 = d['net_settings']['classes'][0]
 nc0.update(clearance=CLR, track_width=W, via_diameter=VIA_D, via_drill=VIA_DRILL)
 sev = d['board']['design_settings']['rule_severities']

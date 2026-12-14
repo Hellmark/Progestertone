@@ -88,9 +88,9 @@ Leads: female-to-female Dupont, about 20 cm. That's one 5-wire lead per encoder,
 
 The board has been edited by hand in KiCad since: the name and the progesterone molecule are milled out of the top plane. `build.sh` writes the board again from scratch and would undo that, so the KiCad board is the design now. After changing it, export the milling files from KiCad (File → Fabrication Outputs → Gerbers, then Drill Files, with the F.Cu, B.Cu and Edge.Cuts layers, into `gerber/`).
 
-The molecule is a set of rule areas named "Logo" on F.Cu that keep the plane's copper out, so its shape is milled away like the knockout text beside it. The drawing is `logo/progesterone.svg`, at five times the board size: regular rings, every line 2.2 mm (0.44 mm on the board, one pass of the 0.4 mm cutter), 3.0 mm of copper (0.6 mm) between any two milled lines, one wedge taper and one dash pattern. The board places it at 1:5 with ring A's center at (124.134, 135.216) on the KiCad sheet.
+The molecule is a set of rule areas named "Logo" on F.Cu that keep the plane's copper out, so its shape is milled away like the knockout text beside it. The drawing is `logo/progesterone.svg`, at five times the board size: regular rings, every line 2.2 mm (0.44 mm on the board, a little over the 0.4 mm isolation gap), 3.0 mm of copper (0.6 mm) between any two milled lines, one wedge taper and one dash pattern. The board places it at 1:5 with ring A's center at (124.134, 135.216) on the KiCad sheet.
 
 | Rule | Drawing | Board |
 |---|---|---|
-| Narrowest milled line | 2.0 mm | 0.4 mm, the cutter |
+| Narrowest milled line | 2.0 mm | 0.4 mm, the isolation gap |
 | Narrowest copper the plane keeps | 2.5 mm | 0.5 mm; KiCad drops anything thinner and the lines either side merge |

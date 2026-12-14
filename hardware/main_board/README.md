@@ -60,7 +60,7 @@ The board takes its power from the dev board's left USB-C port (COM), or from a 
 | Item | Value |
 |---|---|
 | Copper | Double-sided. Bottom: traces and pads. Top: one GND plane, cleared 0.6 mm around every hole, and the seven wire vias' pads. Along each socket and pin row the cleared rings run together into one bare strip. |
-| Traces, gaps | 0.6 mm traces, 0.4 mm isolation; copper stays 0.6 mm in from the board edge. The narrowest copper is 0.54 mm, in the top plane between close holes. |
+| Traces, gaps | 0.6 mm traces, 0.4 mm isolation; copper stays 0.6 mm in from the board edge. Nothing is narrower than 0.6 mm: where holes sit close together, the top plane's cleared rings run together into one bare strip. |
 | Pads | At least 2 mm, except the USB-A's four pins: 1.6 × 2.6 mm ovals, as they are only 2.0 mm apart |
 | Drills | 0.8 mm (resistors, diodes, capacitor, opto socket, vias), 1.0 mm (sockets, pin rows, headers, USB-A pins), 1.7 mm (MIDI jack), 2.3 mm (USB-A tabs), 3.2 mm (mounting holes) |
 | Files | `gerber/main_board-B_Cu.gbl`, `gerber/main_board-F_Cu.gtl`, `gerber/main_board-Edge_Cuts.gm1`, `gerber/main_board.drl` |
@@ -84,7 +84,7 @@ The board takes its power from the dev board's left USB-C port (COM), or from a 
 4. The DIP-6 socket for the H11L1 (notch toward the top).
 5. **The MIDI IN jack before the DAC socket**: it sits under the DAC board.
 6. The 1 × 6 female socket for the DAC, the two 1 × 22 female sockets for the dev board, the two rows of male pins, and the headers. Plug the dev board and the DAC board into their sockets while soldering, so they line up.
-7. The USB-A socket.
+7. The USB-A socket. Its GND pin and shell tabs join the GND copper solidly, not by thin spokes, so they take a little longer to heat.
 
 The dev board stands about 11 mm up on its sockets, so the M3 screw under its middle goes in before the dev board does.
 
