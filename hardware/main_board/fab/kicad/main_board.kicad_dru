@@ -1,0 +1,13 @@
+(version 1)
+# The USB-A socket's middle pins are 2.0 mm apart, so their oval pads are
+# 1.6 mm across: 0.3 mm of copper ring either side of the hole there.
+(rule "USB-A pins"
+  (condition "A.Parent == 'J3'")
+  (constraint annular_width (min 0.3mm)))
+
+# Holes 2.54 mm apart: with the usual 0.6 mm, the plane would keep a 0.54 mm
+# neck between them; at 0.9 mm the cleared rings run together.
+(rule "Top plane round the 0.8 mm holes"
+  (layer F.Cu)
+  (condition "A.Type == 'Zone' && B.Type == 'Pad' && B.Hole_Size_X < 0.9mm")
+  (constraint hole_clearance (min 0.9mm)))

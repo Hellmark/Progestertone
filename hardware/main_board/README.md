@@ -60,7 +60,7 @@ The board takes its power from the dev board's left USB-C port (COM), or from a 
 | Item | Value |
 |---|---|
 | Copper | Double-sided. Bottom: traces and pads. Top: one GND plane, cleared 0.6 mm around every hole, and the seven wire vias' pads. Along each socket and pin row the cleared rings run together into one bare strip. |
-| Traces, gaps | 0.6 mm traces, 0.4 mm isolation; copper stays 0.6 mm in from the board edge. Nothing is narrower than 0.6 mm: where holes sit close together, the top plane's cleared rings run together into one bare strip. |
+| Traces, gaps | 0.6 mm traces, 0.4 mm isolation; copper stays 0.6 mm in from the board edge. Nothing is narrower than 0.6 mm: where holes sit close together, the top plane's cleared rings run together into one bare strip. The name and the line under it are the exception: the copper between their letters is narrower, and DRC warns about it. |
 | Pads | At least 2 mm, except the USB-A's four pins: 1.6 × 2.6 mm ovals, as they are only 2.0 mm apart |
 | Drills | 0.8 mm (resistors, diodes, capacitor, opto socket, vias), 1.0 mm (sockets, pin rows, headers, USB-A pins), 1.7 mm (MIDI jack), 2.3 mm (USB-A tabs), 3.2 mm (mounting holes) |
 | Files | `gerber/main_board-B_Cu.gbl`, `gerber/main_board-F_Cu.gtl`, `gerber/main_board-Edge_Cuts.gm1`, `gerber/main_board.drl` |
@@ -117,8 +117,23 @@ The H11L1 runs on 5 V here (HRT's runs on 3.3 V): it takes 3 to 15 V, and its ou
 |---|---|
 | `kicad/` | The KiCad project: open `main_board.kicad_pro`. `main_board.kicad_dru` allows the USB-A pins' narrow copper ring. |
 | `generator/` | The Python that writes the board and schematic from `generator/design.py`, adapted from the panel hub's |
-| `build.sh` | Runs the generator, checks the schematic (ERC) and board (DRC), and writes the milling files, schematic PDF, parts list and pictures |
+| `build.sh` | Ran the generator, checked the schematic (ERC) and board (DRC), and wrote the milling files, schematic PDF, parts list and pictures. No longer to be run: see below. |
 | `gerber/` | Milling files |
 | `main_board_schematic.pdf`, `main_board_BOM.csv` | Schematic and parts list |
 
-The generator is the design for now: change `generator/design.py` and run `build.sh`. Once the board is edited by hand in KiCad, `build.sh` would undo those edits, and from then on the KiCad board is the design, as for the panel hub.
+The board has been edited by hand in KiCad since: the name, the line under it and a logo are milled out of the top plane, the logo as rule areas that keep the fill out, under the dev board. `build.sh` writes the board again from scratch and would undo that, so the KiCad board is the design now. After changing it, export the milling files from KiCad (File → Fabrication Outputs → Gerbers, then Drill Files, with the F.Cu, B.Cu and Edge.Cuts layers, into `gerber/`).
+
+## Ordering one made
+
+These boards are milled at home, but anyone without a mill can have one made and assembled by JLCPCB or PCBWay from the files in `fab/`.
+
+| Path | What it is |
+|---|---|
+| `fab/kicad/` | A copy of the board for the board houses. The MIDI jack is a BOOMELE PJ-307C, which they stock, with the tracks under it moved; the USB-A is the Molex 67643; the H11L1 is soldered in without a socket. Changes to the milled board have to be copied over by hand. |
+| `fab/parts.csv` | Every part, with its LCSC and maker part numbers |
+| `fab/make_fab.sh` | Exports the Gerbers, drill files, and each house's BOM and placement file from `fab/kicad/` |
+| `fab/main_board_gerbers.zip` | The file to upload |
+| `fab/jlcpcb_BOM.csv`, `fab/jlcpcb_CPL.csv` | For JLCPCB |
+| `fab/pcbway_BOM.csv`, `fab/pcbway_centroid.csv` | For PCBWay |
+
+The ESP32-S3 dev board and the GY-PCM5102 board plug in afterwards.

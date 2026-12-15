@@ -1,0 +1,17 @@
+Designator,Qty per designator,Part,LCSC Part #,Manufacturer,Mfg Part #,JLC rotation,Notes
+C1,1,"100 nF, 50 V, X7R, 2.5 mm leads",C1620173,Vishay,K104K15X7RF53L2,0,
+D1,1,"BAT85 Schottky diode, DO-35",C3312828,Vishay,BAT85S-TAP,0,"Standing, on the DO-34 footprint"
+D2,1,"BAT85 Schottky diode, DO-35",C3312828,Vishay,BAT85S-TAP,0,"Standing, on the DO-34 footprint"
+D3,1,"BAT85 Schottky diode, DO-35",C3312828,Vishay,BAT85S-TAP,0,"Standing, on the DO-34 footprint"
+D4,1,"BAT85 Schottky diode, DO-35",C3312828,Vishay,BAT85S-TAP,0,"Standing, on the DO-34 footprint"
+J1,1,"3.5 mm TRS jack, 5 pins",C16684,BOOMELE,PJ-307C,180,
+J2,1,"1 x 6 female header, 2.54 mm, 8.5 mm tall",C40877,BOOMELE,2.54-1*6PFemale,270,"For the GY-PCM5102 board, which plugs in afterwards"
+J3,1,"USB-A socket, 4 pins, right angle, through-hole",C564920,Molex,676432910,0,
+J4,1,"1 x 3 male header, 2.54 mm, vertical",C27985188,Hong Cheng,HC-PZ254-11.5L-1x3PZ,270,
+J5,1,"1 x 1 male header, 2.54 mm, vertical",C27985186,Hong Cheng,HC-PZ254-11.5L-1x1PZ,0,
+J6,1,"1 x 22 male header, 2.54 mm, vertical",C41375941,Hong Cheng,HC-PZ254-11.5L-1x22PZ,270,
+J7,1,"1 x 18 male header, 2.54 mm, vertical",C27985197,Hong Cheng,HC-PZ254-11.5L-1x18PZ,270,
+R1,1,"220 ohm, 1%, 1/4 W metal film, standing",C127220,CCO,MF1/4W-220Ω±1% T,0,
+R2,1,"1 k, 1%, 1/4 W metal film, lying flat, 15.24 mm pitch",C119324,CCO,MF1/4W-1KΩ±1% T,0,
+U1,2,"1 x 22 female header, 2.54 mm, 8.5 mm tall",C41376161,Hong Cheng,HC-PM254-8.5H-1x22PZ,270,"Two rows, U1A and U1B in the placement files; the ESP32-S3 dev board plugs in afterwards"
+U2,1,"H11L1 optocoupler, DIP-6",C78588,Everlight,H11L1,270,"Soldered in directly, no socket; notch toward pin 1"

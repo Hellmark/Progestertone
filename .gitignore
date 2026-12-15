@@ -9,6 +9,11 @@ hardware/*/kicad/fp-info-cache
 hardware/*/kicad/*.kicad_prl
 hardware/*/kicad/*.lck
 hardware/*/kicad/.history/
+hardware/*/fab/kicad/*-backups/
+hardware/*/fab/kicad/fp-info-cache
+hardware/*/fab/kicad/*.kicad_prl
+hardware/*/fab/kicad/*.lck
+hardware/*/fab/kicad/.history/
 hardware/*/erc.txt
 hardware/*/drc.txt
 __pycache__/
