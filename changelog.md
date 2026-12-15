@@ -37,3 +37,5 @@ The main board is drawn, for milling on a 100 × 70 mm blank, though not final u
 The main board now carries its name and a logo, milled out of the top copper, the logo hidden under the dev board, and from here on it's edited by hand in KiCad, like the panel hub. It's still milled at home, but anyone who'd rather order one can have it made and assembled by JLCPCB or PCBWay: a board-house copy uses a MIDI jack the houses stock and solders the H11L1 in, and a script exports the Gerbers and each house's parts and placement files.
 
 The main board's USB-A footprint is no longer provisional: the drawing of the sockets bought shows the same hole layout as the common Molex one it was drawn with, so the milled board and the board-house version share it.
+
+The panel hub can be ordered from JLCPCB or PCBWay too, straight from its board, with its pin headers' part numbers listed; the script that writes each house's parts and placement files is now shared by both boards.

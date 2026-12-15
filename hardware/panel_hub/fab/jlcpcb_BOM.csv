@@ -1,0 +1,5 @@
+Comment,Designator,Footprint,LCSC Part #
+"1 x 21 male header, 2.54 mm, vertical",J1,PinHeader_1x21_P2.54mm_Vertical,C41375940
+"1 x 5 male header, 2.54 mm, vertical","J2,J3,J4,J5",PinHeader_1x05_P2.54mm_Vertical,C27985190
+"1 x 8 male header, 2.54 mm, vertical",J6,PinHeader_1x08_P2.54mm_Vertical,C27985192
+"1 x 2 male header, 2.54 mm, vertical","J7,J8",PinHeader_1x02_P2.54mm_Vertical,C27985187

@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Writes the JLCPCB and PCBWay assembly files (BOM and placement) for the
-board-house copy of the main board, from the board itself and parts.csv.
-Runs with KiCad's Python (it needs pcbnew). Usage: make_fab.py <board> <out>"""
+"""Writes the JLCPCB and PCBWay assembly files (BOM and placement) for a
+board, from the board itself and the parts.csv in its fab folder. Shared by
+every board's fab/make_fab.sh. Runs with KiCad's Python (it needs pcbnew).
+Usage: make_fab.py <board> <fab folder>"""
 import csv
 import os
 import sys
 
 import pcbnew
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 
-
-def read_parts():
-    with open(os.path.join(HERE, 'parts.csv'), newline='') as f:
+def read_parts(folder):
+    with open(os.path.join(folder, 'parts.csv'), newline='') as f:
         return {row['Designator']: row for row in csv.DictReader(f)}
 
 
@@ -60,7 +59,7 @@ def placements(board, parts):
 def main():
     board = pcbnew.LoadBoard(sys.argv[1])
     out = sys.argv[2]
-    parts = read_parts()
+    parts = read_parts(out)
     placed = placements(board, parts)
 
     # BOM lines group designators that share a part.

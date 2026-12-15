@@ -1,0 +1,9 @@
+Designator,Qty per designator,Part,LCSC Part #,Manufacturer,Mfg Part #,JLC rotation,Notes
+J1,1,"1 x 21 male header, 2.54 mm, vertical",C41375940,Hong Cheng,HC-PZ254-11.5L-1x21PZ,270,"To the dev board"
+J2,1,"1 x 5 male header, 2.54 mm, vertical",C27985190,Hong Cheng,HC-PZ254-11.5L-1x5PZ,270,
+J3,1,"1 x 5 male header, 2.54 mm, vertical",C27985190,Hong Cheng,HC-PZ254-11.5L-1x5PZ,270,
+J4,1,"1 x 5 male header, 2.54 mm, vertical",C27985190,Hong Cheng,HC-PZ254-11.5L-1x5PZ,270,
+J5,1,"1 x 5 male header, 2.54 mm, vertical",C27985190,Hong Cheng,HC-PZ254-11.5L-1x5PZ,270,
+J6,1,"1 x 8 male header, 2.54 mm, vertical",C27985192,Hong Cheng,HC-PZ254-11.5L-1x8PZ,270,
+J7,1,"1 x 2 male header, 2.54 mm, vertical",C27985187,Hong Cheng,HC-PZ254-11.5L-1x2PZ,270,
+J8,1,"1 x 2 male header, 2.54 mm, vertical",C27985187,Hong Cheng,HC-PZ254-11.5L-1x2PZ,270,

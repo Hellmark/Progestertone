@@ -19,7 +19,7 @@ kicad-cli pcb export drill --format excellon --excellon-units mm --excellon-sepa
 rm -f main_board_gerbers.zip
 (cd gerber && zip -q "$FAB/main_board_gerbers.zip" *)
 # KiCad's Python prints memory-leak notices on exit; keep only real output.
-out=$(python3 make_fab.py "$PCB" . 2>&1) || { echo "$out" | grep -v '^swig/python'; rm -rf "$T"; exit 1; }
+out=$(python3 ../../make_fab.py "$PCB" . 2>&1) || { echo "$out" | grep -v '^swig/python'; rm -rf "$T"; exit 1; }
 echo "$out" | grep -v '^swig/python' || true
 rm -rf "$T"
 echo "Board house files in hardware/main_board/fab/"

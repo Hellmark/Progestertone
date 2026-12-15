@@ -94,3 +94,17 @@ The molecule is a set of rule areas named "Logo" on F.Cu that keep the plane's c
 |---|---|---|
 | Narrowest milled line | 2.0 mm | 0.4 mm, the isolation gap |
 | Narrowest copper the plane keeps | 2.5 mm | 0.5 mm; KiCad drops anything thinner and the lines either side merge |
+
+## Ordering one made
+
+These boards are milled at home, but anyone without a mill can have one made by JLCPCB or PCBWay from the files in `fab/`, exported straight from the KiCad board. The houses charge a setup fee for fitting through-hole parts and a fee for each different part, so ordering bare boards and soldering the eight headers by hand may well be cheaper.
+
+| Path | What it is |
+|---|---|
+| `fab/parts.csv` | The headers, with their LCSC and maker part numbers |
+| `fab/make_fab.sh` | Exports the Gerbers, drill files, and each house's BOM and placement file from the board; run it again after any change |
+| `fab/panel_hub_gerbers.zip` | The file to upload |
+| `fab/jlcpcb_BOM.csv`, `fab/jlcpcb_CPL.csv` | For JLCPCB, to have the headers fitted |
+| `fab/pcbway_BOM.csv`, `fab/pcbway_centroid.csv` | The same, for PCBWay |
+
+The encoders, the screen and any buttons are on the case, on Dupont leads, so they aren't on the list.

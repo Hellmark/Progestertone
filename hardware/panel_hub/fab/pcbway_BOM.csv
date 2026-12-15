@@ -1,0 +1,5 @@
+Item #,Designator,Qty,Manufacturer,Mfg Part #,Description / Value,Package/Footprint,Type,Your Instructions / Notes
+1,J1,1,Hong Cheng,HC-PZ254-11.5L-1x21PZ,"1 x 21 male header, 2.54 mm, vertical",PinHeader_1x21_P2.54mm_Vertical,THT,To the dev board
+2,"J2,J3,J4,J5",4,Hong Cheng,HC-PZ254-11.5L-1x5PZ,"1 x 5 male header, 2.54 mm, vertical",PinHeader_1x05_P2.54mm_Vertical,THT,
+3,J6,1,Hong Cheng,HC-PZ254-11.5L-1x8PZ,"1 x 8 male header, 2.54 mm, vertical",PinHeader_1x08_P2.54mm_Vertical,THT,
+4,"J7,J8",2,Hong Cheng,HC-PZ254-11.5L-1x2PZ,"1 x 2 male header, 2.54 mm, vertical",PinHeader_1x02_P2.54mm_Vertical,THT,
