@@ -411,7 +411,7 @@ for i in range(OUT_R_PINS):
     silk(DEV_PIN_NAMES[i + 23].replace('IO', ''), OUT_R + 3.2, pin_y(i), 0.8)
 # Part names, for the drawing (the board itself has no silkscreen)
 NAMES = [('R2 1k, flat', R2_X + 2.0, 23.1, 90), ('SWITCH', 40.0, 53.6, 0), ('5V OUT', 80.0, 64.0, 0),
-         ('USB-A', USB_X + 3.5, 66.6, 0), ('PROVISIONAL', USB_X + 3.5, 68.2, 0),
+         ('USB-A', USB_X + 3.5, 66.6, 0),
          ('PINS', OUT_L, 11.6, 0), ('PINS', OUT_R, 11.6, 0)]
 for (t, x, y, rot) in NAMES:
     silk(t, x, y, 0.9, rot=rot)

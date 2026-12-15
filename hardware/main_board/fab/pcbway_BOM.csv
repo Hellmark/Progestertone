@@ -3,7 +3,7 @@ Item #,Designator,Qty,Manufacturer,Mfg Part #,Description / Value,Package/Footpr
 2,"D1,D2,D3,D4",4,Vishay,BAT85S-TAP,"BAT85 Schottky diode, DO-35",D_DO-34_SOD68_P2.54mm_Vertical_AnodeUp,THT,"Standing, on the DO-34 footprint"
 3,J1,1,BOOMELE,PJ-307C,"3.5 mm TRS jack, 5 pins",Jack_3.5mm_PJ-307C,THT,
 4,J2,1,BOOMELE,2.54-1*6PFemale,"1 x 6 female header, 2.54 mm, 8.5 mm tall",GY-PCM5102_Socket,THT,"For the GY-PCM5102 board, which plugs in afterwards"
-5,J3,1,Molex,676432910,"USB-A socket, 4 pins, right angle, through-hole",USB_A_90deg_PROVISIONAL,THT,
+5,J3,1,Molex,676432910,"USB-A socket, 4 pins, right angle, through-hole",USB_A_90deg,THT,
 6,J4,1,Hong Cheng,HC-PZ254-11.5L-1x3PZ,"1 x 3 male header, 2.54 mm, vertical",PinHeader_1x03_P2.54mm_Vertical,THT,
 7,J5,1,Hong Cheng,HC-PZ254-11.5L-1x1PZ,"1 x 1 male header, 2.54 mm, vertical",PinHeader_1x01_P2.54mm_Vertical,THT,
 8,J6,1,Hong Cheng,HC-PZ254-11.5L-1x22PZ,"1 x 22 male header, 2.54 mm, vertical",PinHeader_1x22_P2.54mm_Vertical,THT,

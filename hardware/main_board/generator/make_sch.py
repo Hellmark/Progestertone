@@ -136,7 +136,7 @@ notes = [
  (20.32, 34.29, 'H11L1 on 5 V; its open-collector output is pulled up to 3V3 by R2 and read on GPIO18 (UART RX).'),
  (20.32, 38.1, 'R2 lies flat on the board with the DAC lines running under it: the only way from 3V3 to the MIDI circuit that crosses nothing.'),
  (20.32, 113.03, 'DAC: GY-PCM5102 board in a 1x6 socket, BCK/DIN/LCK on GPIO15/16/17, SCK to GND, VIN 5 V. Its own jack is the audio out.'),
- (20.32, 167.64, 'USB-A: a keyboard in host mode, on the native USB lines GPIO19/20 (also on the right USB-C of the dev board). FOOTPRINT PROVISIONAL.'),
+ (20.32, 167.64, 'USB-A: a keyboard in host mode, on the native USB lines GPIO19/20 (also on the right USB-C of the dev board).'),
  (20.32, 171.45, 'Mode switch, DPDT on the case: pole 1 joins J4 pins 1 and 2 (GPIO8 to GND = host); pole 2 joins J4 pin 3 (5 V) to J5 (VBUS of the USB-A).'),
  (20.32, 175.26, 'Both poles closed in the same position, so the keyboard has power only in host mode.'),
  (160.02, 88.9, 'Dev board in two 1x22 sockets. J6, J7: a male pin 5.08 mm out from each socket pin, for the leads from the panel hub.'),
@@ -153,7 +153,7 @@ for lib_id, sym in used.items():
 doc = (f'(kicad_sch (version 20230121) (generator eeschema) (uuid {ROOT}) (paper "A3")\n'
        f'  (title_block (title "Progestertone main board") (date "2026-12-13") (rev "1")'
        f' (comment 1 "ESP32-S3 dev board, TRS MIDI in, PCM5102A DAC, USB-A for a keyboard, mode switch, pins for the panel")'
-       f' (comment 2 "100 x 70 mm, milled double-sided, all through-hole; USB-A footprint provisional"))\n'
+       f' (comment 2 "100 x 70 mm, milled double-sided, all through-hole"))\n'
        f'  (lib_symbols\n    ' + '\n    '.join(libs) + '\n  )\n  '
        + '\n  '.join(out) +
        f'\n  (sheet_instances (path "/" (page "1")))\n)\n')

@@ -3,7 +3,7 @@ Comment,Designator,Footprint,LCSC Part #
 "BAT85 Schottky diode, DO-35","D1,D2,D3,D4",D_DO-34_SOD68_P2.54mm_Vertical_AnodeUp,C3312828
 "3.5 mm TRS jack, 5 pins",J1,Jack_3.5mm_PJ-307C,C16684
 "1 x 6 female header, 2.54 mm, 8.5 mm tall",J2,GY-PCM5102_Socket,C40877
-"USB-A socket, 4 pins, right angle, through-hole",J3,USB_A_90deg_PROVISIONAL,C564920
+"USB-A socket, 4 pins, right angle, through-hole",J3,USB_A_90deg,C564920
 "1 x 3 male header, 2.54 mm, vertical",J4,PinHeader_1x03_P2.54mm_Vertical,C27985188
 "1 x 1 male header, 2.54 mm, vertical",J5,PinHeader_1x01_P2.54mm_Vertical,C27985186
 "1 x 22 male header, 2.54 mm, vertical",J6,PinHeader_1x22_P2.54mm_Vertical,C41375941

@@ -1,9 +1,9 @@
-(footprint "USB_A_90deg_PROVISIONAL"
+(footprint "USB_A_90deg"
 	(version 20260206)
 	(generator "pcbnew")
 	(generator_version "10.0")
 	(layer "F.Cu")
-	(descr "USB type A, Horizontal, https://www.molex.com/pdm_docs/sd/676433910_sd.pdf")
+	(descr "USB type A, right angle, through-hole. The 91-US01-112 sockets (from their drawing: pins 2.5, 2.0, 2.5 mm apart in 0.92 mm holes; tabs 13.14 mm apart, 2.71 mm in front of the pins, in 2.30 mm holes; front 10.30 mm ahead of the pins) and the Molex 67643 (https://www.molex.com/pdm_docs/sd/676433910_sd.pdf) share this layout.")
 	(tags "USB_A Female Connector receptacle")
 	(property "Reference" "REF**"
 		(at 3.5 -3.19 0)

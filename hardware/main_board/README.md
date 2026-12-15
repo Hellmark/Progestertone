@@ -2,8 +2,6 @@
 
 A 100 × 70 mm board that the dev board plugs into, with everything that connects to the outside: the TRS MIDI in jack and its H11L1 circuit, the GY-PCM5102 DAC board, a USB-A socket for a keyboard, and headers for the mode switch. Rows of pins beside the dev board's sockets take the panel hub's leads. It is laid out for **milling on double-sided copper-clad**: everything is through-hole and soldered on the bottom, and the holes aren't plated.
 
-> **Not final.** The USB-A socket's footprint is the common one (the Molex 67643 layout), not yet measured on the sockets bought for it. See [Before milling](#before-milling).
-
 | Top (GND plane) | Bottom (traces) |
 |---|---|
 | ![Top copper](pcb_top.png) | ![Bottom copper](pcb_bottom.png) |
@@ -51,7 +49,7 @@ The board takes its power from the dev board's left USB-C port (COM), or from a 
 
 | Check | Assumed in the design | If it's different |
 |---|---|---|
-| The USB-A socket's pins and tabs | Pins in one row, 2.5, 2.0 and 2.5 mm apart; tabs 13.14 mm apart, 2.71 mm in front of the pins, in 2.3 mm holes; the pins 9.27 mm back from the board edge | Measure a socket and the footprint gets redrawn: `kicad/progestertone.pretty/USB_A_90deg_PROVISIONAL.kicad_mod` |
+| The USB-A socket's pin 1 (5 V) | At the footprint's pin 1, as on the Molex 67643, whose hole layout the 91-US01-112 sockets share (pins 2.5, 2.0 and 2.5 mm apart; tabs 13.14 mm apart, 2.71 mm in front of the pins). The socket's front is 10.30 mm ahead of its pins and the board edge 9.27 mm, so it stands about 1 mm out. | Check with a meter against a plug before soldering the first one: if 5 V is at the other end of the row, `kicad/progestertone.pretty/USB_A_90deg.kicad_mod` needs its pins mirrored |
 | The dev board's row spacing | 25.4 mm, as on HRT's carrier | Move the right row in `kicad/progestertone.pretty/ESP32-S3_DevKit_Socket.kicad_mod` |
 | The TRS jack's pins | The PJ-307-style jack as measured for The_SynthNES | `kicad/progestertone.pretty/Jack_3.5mm_PJ-307_5pin.kicad_mod` |
 

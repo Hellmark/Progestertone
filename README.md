@@ -39,7 +39,7 @@ The ESP32-S3-WROOM-1 N16R8 dev board with two USB-C ports:
 
 The S3 has one native USB port, so the synth is either a USB device to a computer or a USB host for a keyboard, not both at once. A switch chooses: see [USB](#usb). The TRS jack and BLE MIDI work either way.
 
-The [main board](hardware/main_board/README.md) holds the dev board and everything that connects to the outside: the TRS MIDI in jack, the DAC board, a USB-A socket for a keyboard and the mode switch's headers, with rows of pins for the panel's leads. It is drawn for milling on a 100 × 70 mm blank, but not final: the USB-A socket's footprint still has to be measured.
+The [main board](hardware/main_board/README.md) holds the dev board and everything that connects to the outside: the TRS MIDI in jack, the DAC board, a USB-A socket for a keyboard and the mode switch's headers, with rows of pins for the panel's leads. It is drawn for milling on a 100 × 70 mm blank.
 
 ## Firmware
 
@@ -405,5 +405,4 @@ The tunes are in [`examples/`](examples/), as MIDI files to play into the synth 
 - Ready-made knob maps for particular keyboards. The MPK mini IV's knobs send CC24 to CC31 (read off the keyboard, see above); the factory knob CCs of the M-VAVE SMK-25 and SMK-37 aren't in their manuals (the SMK-37 Pro's and Elite's knobs, faders and pads are set up in M-VAVE's MIDI Suite); read off a keyboard with a MIDI monitor or MIDI Suite, each could come with its knobs already set up.
 - Arpeggio steps on the NES pulses start the pulse's wave over, as a new note does on the real chip, which may buzz faintly at the fastest rates. A small hook in the NES engine could change the pitch without that, and The_SynthNES would still sound the same: to decide after listening on the hardware.
 - Whether the synth should come back at power-on as it was left (instruments, arpeggiator, scale, tempo), not only with presets.
-- The main board's USB-A socket: drawn with the common footprint, to be measured on the sockets bought before the board is milled.
 - The board: 50 × 70 mm for milling, like The_SynthNES's board, with the dev board's antenna kept clear.

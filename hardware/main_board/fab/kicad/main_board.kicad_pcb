@@ -87,7 +87,7 @@
 			(outputdirectory "")
 		)
 	)
-	(footprint "progestertone:USB_A_90deg_PROVISIONAL"
+	(footprint "progestertone:USB_A_90deg"
 		(layer "F.Cu")
 		(uuid "03560f2c-b297-4858-ad15-e37f214d7766")
 		(at 186.7 160.73)
@@ -105,7 +105,7 @@
 				)
 			)
 		)
-		(property "Value" "USB-A (PROVISIONAL)"
+		(property "Value" "USB-A"
 			(at 3.5 14.5 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -5645,17 +5645,6 @@
 		(at 190.2 166.6 0)
 		(layer "F.SilkS")
 		(uuid "9dc51c7d-7613-45d0-b6f7-918aa78b878c")
-		(effects
-			(font
-				(size 0.9 0.9)
-				(thickness 0.135)
-			)
-		)
-	)
-	(gr_text "PROVISIONAL"
-		(at 190.2 168.2 0)
-		(layer "F.SilkS")
-		(uuid "93160b5f-2eaa-48b7-8d03-b656c559f881")
 		(effects
 			(font
 				(size 0.9 0.9)

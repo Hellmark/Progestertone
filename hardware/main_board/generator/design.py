@@ -17,8 +17,8 @@
 # Milled, double-sided, unplated: every pad is on the bottom only, the top is
 # one GND plane, and vias are wires pushed through and soldered on both sides.
 #
-# PROVISIONAL: the USB-A socket's footprint is the common one (Molex 67643
-# layout), not yet measured on the sockets that were bought.
+# The USB-A socket's footprint is the common one (Molex 67643 layout), which
+# the drawing of the sockets bought (91-US01-112) matches.
 
 BOARD_W, BOARD_H = 100.0, 70.0
 
@@ -109,7 +109,7 @@ COMP = {
  'J2': ('progestertone:GY-PCM5102', 'GY-PCM5102', 'progestertone:GY-PCM5102_Socket',
         {1: 'GND', 2: 'DAC_BCK', 3: 'DAC_DIN', 4: 'DAC_LCK', 5: 'GND', 6: '+5V'}, ('at', 2.5, BOARD_H - 14.8, 0)),
  # USB-A for a keyboard (host mode). Shield to GND.
- 'J3': ('Connector:USB_A', 'USB-A (PROVISIONAL)', 'progestertone:USB_A_90deg_PROVISIONAL',
+ 'J3': ('Connector:USB_A', 'USB-A', 'progestertone:USB_A_90deg',
         {1: 'VBUS_A', 2: 'USB_D-', 3: 'USB_D+', 4: 'GND', 'SH': 'GND'}, ('pads', (USB_X, USB_Y), (USB_X + 2.5, USB_Y))),
  # Mode switch (DPDT on the case). Pole 1: GPIO8 to GND = host. Pole 2: 5 V
  # (pin 3 here) to the USB-A's VBUS (J5), in the same throw.
