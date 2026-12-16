@@ -53,3 +53,5 @@ The case is 8 mm shorter, 142 mm deep, now that the encoders' real size is known
 The screen surround's walls now curve, rolling in from the face and easing back to the screen, so it looks like the terminal's soft cowl rather than the flat bevel of a later monitor.
 
 The "turn the picture upside down" setting now works for the OLED as well as the color screen, for a screen mounted the other way round.
+
+There is now a second case to choose instead of the terminal: a plain wedge like a desktop synth, sloping up toward the back, with the four encoders in a row along the front and the screen behind them. It sits on the same tray and takes the same screen plates, so only its shell is different. The OLED goes into it upside down, with the new setting turning the picture the right way up.
