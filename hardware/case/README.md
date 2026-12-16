@@ -20,7 +20,7 @@ The board screws to the tray, and the shell drops over it. The tray's rear panel
 
 ## Screws
 
-All M3 screws are self-tapping, into 2.5 mm pilot holes.
+All screws are self-tapping: M3 into 2.5 mm pilot holes, M2 into 1.6 mm ones.
 
 | Where | How many | Screw | Goes |
 |---|---|---|---|
@@ -28,11 +28,12 @@ All M3 screws are self-tapping, into 2.5 mm pilot holes.
 | Shell to tray, front | 2 | M3 × 16 | Up through the plinth (counterbored) into bosses under the deck |
 | Shell to tray, back | 2 | M3 × 8 | In through the shell's back wall into blocks on the rear panel |
 | Screen plate to flange | 4 | M3 × 6 | From inside, through the plate into the flange behind the screen |
+| Encoders to deck | 8 | M2 × 5 | Up through each HW-040's two holes into the posts under the deck |
 | OLED to screen plate | 4 | M2 × 4 | Through the module's corner holes into the plate's standoffs |
 
 ## Encoders
 
-The four KY-040 modules mount by their own nuts through Ø7.4 holes in the deck, square to it (the deck slopes 5.7°). Each module lies with its header pointing back, so a module and its Dupont plug run about 52 mm behind its shaft. The four modules sit side by side, which staggers the two rows by 20.5 mm, like a keyboard's rows:
+The encoders are HW-040 modules (the KY-040 board): a 26 × 18.5 mm board with an EC11 encoder whose collar has no thread, so they can't hang from a nut. Each one screws instead to two posts under the deck (Ø3.8 × 4.5 mm, square to the deck, which slopes 5.7°), through the two 2.5 mm holes along one long edge, with M2 screws from below. The posts are as tall as the encoder from the board's top to the top of its metal frame, so the frame presses against the underside of the deck, and the Ø7 collar comes up through a Ø7.6 hole and stands 4.85 mm proud. Each module lies with its header pointing back, so a module and its Dupont plug run about 31 mm behind its shaft. The four modules sit side by side, 2 mm apart, which staggers the two rows by 20.5 mm, like a keyboard's rows:
 
 | Encoder | x (from center) | From the front edge |
 |---|---|---|
@@ -41,11 +42,22 @@ The four KY-040 modules mount by their own nuts through Ø7.4 holes in the deck,
 | ENC 3, bottom left | −10.25 | 16 |
 | ENC 4, bottom right | +30.75 | 16 |
 
-x is seen from the front, positive to the right. The top row's plugs reach back under the screen hood, past the front edge of the board. The depth of 150 mm is set by them: they clear the dev board's antenna end by about 4 mm.
+x is seen from the front, positive to the right. Every module has its holes on the right. The top row's plugs reach back under the screen frame, 2.6 mm below it, and end about 69 mm from the front, over 6 mm short of the dev board's antenna end.
+
+The HW-040, measured (shaft at the origin, header pointing back):
+
+| | |
+|---|---|
+| Board | 26 × 18.5 mm; 10 mm from the shaft to the end without the header, 16 to the header end; 8 mm to the long edge without holes |
+| Holes | 2.5 mm, 13.5 mm apart (11 mm between their edges); 8.4 mm to the side of the shaft, 5.6 mm toward the front and 7.9 mm toward the header (the last three from a photo) |
+| Encoder | 4.5 mm from the board's top to the top of the frame; the Ø7 collar 7.25 mm above the frame, the shaft 16 mm |
+| Header | Pins 4.5 mm past the board's edge |
+
+![The encoders from below, with the tray and the board hidden](case_encoders_below.png)
 
 ## Screen
 
-As on the ADM-3A, the face rolls into the screen opening: a 5 mm round takes it from 74 × 44 mm at the face to 64 × 34 mm (4 mm corners), and the opening runs back at that size through a solid frame. The screen plate screws to the back of the flange behind it, 11.4 mm behind the face, which copies the original's deep-set tube (about 2 inches, 14 mm at this scale); nothing else needs that depth. Each kind of screen gets a plate of its own, so the case takes another screen by printing a new plate. The first plate is for the 0.96" OLED: a 23 × 12.5 mm window over its display, and four 2.5 mm standoffs for the module's M2 holes.
+As on the ADM-3A, the face rolls into the screen opening: a 5 mm round takes it from 74 × 44 mm at the face to 64 × 34 mm (4 mm corners), and the opening runs back at that size through a solid frame. The screen plate screws to the back of the flange behind it, 11.4 mm behind the face (the flange and the plate stop 4 mm up the face, so the top row's plugs pass under them), which copies the original's deep-set tube (about 2 inches, 14 mm at this scale); nothing else needs that depth. Each kind of screen gets a plate of its own, so the case takes another screen by printing a new plate. The first plate is for the 0.96" OLED: a 23 × 12.5 mm window over its display, and four 2.5 mm standoffs for the module's M2 holes.
 
 ## Rear panel
 
@@ -65,7 +77,7 @@ The switch sits above the USB-A socket whose 5 V it switches. The gap between th
 
 | What | Assumed | Changes |
 |---|---|---|
-| KY-040: where the shaft sits on the module | 10 mm from the end without the header, centered across; module 32 × 19 mm | How far the plugs reach back |
+| HW-040: where the two holes sit along the board | Read off a photo, ±0.5 mm | The posts (the screws have 0.25 mm of play) |
 | 0.96" OLED: hole spacing, display position, glass thickness | 23.3 × 23.8 mm, display centered, standoffs 2.5 mm | The plate's window and standoffs |
 | GY-PCM5102: its jack's position and height | 26.5 mm from the board's left edge, 15.6 mm above the board | The DAC opening |
 | TRS jack and USB-A: center heights above the board | 3 and 3.5 mm | Their openings |
