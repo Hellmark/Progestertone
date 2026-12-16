@@ -51,7 +51,7 @@ The board takes its power from the dev board's left USB-C port (COM), or from a 
 
 ### The panel
 
-The screen and the four KY-040 encoders mount on the case front by themselves, each with a Dupont lead to its header here. Pin 1 of each header is its square pad.
+The four KY-040 encoders mount on the [case](../case/README.md)'s keyboard deck by their own nuts and the screen on a plate behind its screen opening, each with a Dupont lead to its header here. Pin 1 of each header is its square pad.
 
 | Header | Pins, from pin 1 | Takes |
 |---|---|---|

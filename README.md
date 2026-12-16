@@ -41,6 +41,8 @@ The S3 has one native USB port, so the synth is either a USB device to a compute
 
 The [main board](hardware/main_board/README.md) holds the dev board and everything that connects to the outside: the TRS MIDI in jack, the DAC board, a USB-A socket for a keyboard and the mode switch's headers, and the panel's headers. It is drawn for milling on a 100 × 70 mm blank.
 
+The [case](hardware/case/README.md), a first draft, is 3D printed and styled after a 1970s video terminal, with the screen in its face and the encoders on its keyboard deck.
+
 ## Firmware
 
 ESP-IDF (v6.1), in [`firmware/`](firmware/). How the code fits together, the design decisions and the plan are in [`docs/development.md`](docs/development.md). The BLE MIDI, the TRS MIDI input and the MIDI parsing come from [HRT](https://github.com/Hellmark/HRT), which already runs them on this dev board. The sound engine is [The_SynthNES](https://github.com/Hellmark/The_SynthNES)'s, copied unchanged into `firmware/main/nes_synth.cpp`, so the two synths sound the same.
@@ -308,7 +310,7 @@ The key picks the setting by its place in two octaves, counted from any C whose 
 
 For playing without a keyboard's knobs, or to see what is set: a screen and four push encoders, bare EC11s or KY-040 modules, set out as the screen's four places. The screen shows a page of four settings, each above the encoder that turns it.
 
-The screen and the encoders mount on the case front by themselves, with Dupont leads to their headers on the main board: [hardware/main_board](hardware/main_board/README.md#the-panel) has the headers' pins.
+The encoders mount on the case's keyboard deck by their own nuts and the screen on a plate behind the case's screen opening ([hardware/case](hardware/case/README.md)), with Dupont leads to their headers on the main board: [hardware/main_board](hardware/main_board/README.md#the-panel) has the headers' pins.
 
 | Page | Top left | Top right | Bottom left | Bottom right |
 |---|---|---|---|---|
