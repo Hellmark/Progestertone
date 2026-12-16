@@ -6601,7 +6601,7 @@
 			)
 		)
 	)
-	(gr_text "W1 wire link"
+	(gr_text "W1 3V3 track"
 		(at 139.5 131.6 90)
 		(layer "F.SilkS")
 		(uuid "f5d70af1-67fe-4919-adf6-837feda9cf1e")

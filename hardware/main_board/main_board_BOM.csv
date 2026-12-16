@@ -19,4 +19,3 @@
 "R2","1k","Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P15.24mm_Horizontal","1"
 "U1","ESP32-S3 N16R8 dev board","progestertone:ESP32-S3_DevKit_Socket","1"
 "U2","H11L1","Package_DIP:DIP-6_W7.62mm_Socket","1"
-"W1","wire link","progestertone:Wire_Link_P25.40mm","1"

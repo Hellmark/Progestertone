@@ -69,7 +69,7 @@ The screen and the four KY-040 encoders mount on the case front by themselves, e
 | SCREEN | 2 (SCK on the OLED, CLK on the ST7789), 1 (SDA, DIN), 21 (DC, ST7789 only) |
 | BTN 1, BTN 2 | 45, 46 |
 
-- **3.3 V reaches the panel two ways.** It is on the dev board's left row only, and no trace can cross a socket row. On the left, W1, a wire link on the top of the board, takes it over the DAC lines to ENC 1 and ENC 2. On the right, it comes in on the 3V3 IN pin, so ENC 3, ENC 4 and the screen have no 3.3 V until that lead is fitted.
+- **3.3 V reaches the panel two ways.** It is on the dev board's left row only, and no trace can cross a socket row. On the left, W1, a track on the top copper, takes it over the DAC lines to ENC 1 and ENC 2. On the right, it comes in on the 3V3 IN pin, so ENC 3, ENC 4 and the screen have no 3.3 V until that lead is fitted.
 - The KY-040s must run on 3.3 V, not 5 V: their pull-ups on CLK and DT go to their + pin, and the ESP32-S3's pins take 3.3 V at most.
 - **ST7789:** CS tied low and RST tied to 3.3 V are what the firmware expects by default: CS and RST −1, SPI mode 3. The screen is reset by command, and it needs only CLK, DIN and DC from the dev board.
 - GPIO45 and 46 are pins the chip reads at power-up. A button to GND on each is safe there: open, as they are at power-up, is what the chip wants.
@@ -86,7 +86,7 @@ The screen and the four KY-040 encoders mount on the case front by themselves, e
 
 | Item | Value |
 |---|---|
-| Copper | Double-sided. Bottom: traces and pads. Top: one GND plane, cleared 0.6 mm around every hole, and the twelve wire vias' pads. Along each socket row and header the cleared rings run together into one bare strip. |
+| Copper | Double-sided. Bottom: traces and pads. Top: one GND plane, cleared 0.6 mm around every hole, the wire vias' pads, and W1's 3.3 V track. Along each socket row and header the cleared rings run together into one bare strip. |
 | Traces, gaps | 0.6 mm traces, 0.4 mm isolation; copper stays 0.6 mm in from the board edge. Nothing is narrower than 0.6 mm: where holes sit close together, the top plane's cleared rings run together into one bare strip. The molecule's lettering is the exception: the copper inside the name and beside the top right O is narrower (down to 0.44 mm), and DRC warns about it three times. |
 | Pads | At least 2 mm, except the USB-A's four pins: 1.6 × 2.6 mm ovals, as they are only 2.0 mm apart |
 | Drills | 0.8 mm (resistors, diodes, capacitor, opto socket, W1, vias), 1.0 mm (sockets, headers, USB-A pins), 1.7 mm (MIDI jack), 2.3 mm (USB-A tabs), 3.2 mm (mounting holes) |
@@ -98,7 +98,7 @@ The screen and the four KY-040 encoders mount on the case front by themselves, e
 
 ## Assembly
 
-1. **Twelve wire vias** join GND on the two sides. Push a bit of wire through each and solder both ends. In mm from the top-left corner:
+1. **Fourteen wire vias.** Push a bit of wire through each and solder both ends. Twelve join GND on the two sides; in mm from the top-left corner:
    - (79.5, 14.5), beside the right socket row's first pin (GND).
    - (88.25, 19.5), left of SCREEN's pin 7.
    - (91.0, 37.5), below SCREEN's pin 1.
@@ -111,13 +111,14 @@ The screen and the four KY-040 encoders mount on the case front by themselves, e
    - (2.25, 51.75), above the DAC socket's pin 1.
    - (13.75, 51.75), above the MIDI jack.
    - (47.25, 67.0), beside the left socket row's last pin (GND).
+
+   The other two are W1's holes, (37.5, 21.0) and (37.5, 46.4), at the ends of the 3.3 V track on the top: they take 3.3 V from the bottom up to the track and back down to ENC 1 and ENC 2.
 2. The low parts: the BAT85 diodes (band = cathode, the square pad) and R1, standing upright, and the capacitor.
 3. **R2 (1k) lies flat**, its legs bent 15.24 mm apart: the three DAC lines run under it on the bottom.
-4. **W1 is a wire link**: insulated wire, lying on the top between its two holes 25.4 mm apart. It carries 3.3 V over the DAC lines, and the top is the GND plane, so a bare wire would short it.
-5. The DIP-6 socket for the H11L1 (notch toward the top).
-6. **The MIDI IN jack before the DAC socket**: it sits under the DAC board.
-7. The 1 × 6 female socket for the DAC, the two 1 × 22 female sockets for the dev board, and the male headers. Plug the dev board and the DAC board into their sockets while soldering, so they line up.
-8. The USB-A socket. Its GND pin and shell tabs join the GND copper solidly, not by thin spokes, so they take a little longer to heat.
+4. The DIP-6 socket for the H11L1 (notch toward the top).
+5. **The MIDI IN jack before the DAC socket**: it sits under the DAC board.
+6. The 1 × 6 female socket for the DAC, the two 1 × 22 female sockets for the dev board, and the male headers. Plug the dev board and the DAC board into their sockets while soldering, so they line up.
+7. The USB-A socket. Its GND pin and shell tabs join the GND copper solidly, not by thin spokes, so they take a little longer to heat.
 
 The dev board stands about 11 mm up on its sockets, so the M3 screw under its middle goes in before the dev board does. The other three M3 holes are at the top corners and left of the ENC 1 header.
 
@@ -133,7 +134,6 @@ The H11L1 runs on 5 V here (HRT's runs on 3.3 V): it takes 3 to 15 V, and its ou
 | R1 | 220 Ω | Upright |
 | R2 | 1 kΩ | Flat, 15.24 mm between the holes |
 | C1 | 100 nF ceramic, 2.5 mm pitch | |
-| W1 | Insulated wire | A link 25.4 mm long, on the top |
 | J1 | 3.5 mm TRS jack, PJ-307-style, 5 pins | MIDI IN |
 | J2 | GY-PCM5102 DAC board | In a 1 × 6 female socket |
 | J3 | USB-A socket, female, right-angle, through-hole | 4 pins and two shell tabs |
@@ -182,7 +182,7 @@ These boards are milled at home, but anyone without a mill can have one made and
 
 | Path | What it is |
 |---|---|
-| `fab/kicad/` | A copy of the board for the board houses. The MIDI jack is a BOOMELE PJ-307C, which they stock, with the tracks under it moved; the USB-A is the Molex 67643; the H11L1 is soldered in without a socket; W1 is a track on the top copper, so there is nothing to fit there. Changes to the milled board have to be copied over by hand. |
+| `fab/kicad/` | A copy of the board for the board houses. The MIDI jack is a BOOMELE PJ-307C, which they stock, with the tracks under it moved; the USB-A is the Molex 67643; the H11L1 is soldered in without a socket; W1's holes need no wire, as the plated holes join its track to the bottom. Changes to the milled board have to be copied over by hand. |
 | `fab/parts.csv` | Every part, with its LCSC and maker part numbers |
 | `fab/make_fab.sh` | Exports the Gerbers, drill files, and each house's BOM and placement file from `fab/kicad/` |
 | `fab/main_board_gerbers.zip` | The file to upload |
