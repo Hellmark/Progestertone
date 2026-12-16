@@ -51,3 +51,5 @@ The encoders turned out to have no thread on their collars, so they can't hang f
 The case is 8 mm shorter, 142 mm deep, now that the encoders' real size is known. Its screen now sits at the back of a deep surround that flares out to a wide, rounded opening in the face, and the screen itself is cushion-shaped with slightly bowed sides, closer to the terminal's picture tube than the plain rounded hole before.
 
 The screen surround's walls now curve, rolling in from the face and easing back to the screen, so it looks like the terminal's soft cowl rather than the flat bevel of a later monitor.
+
+The "turn the picture upside down" setting now works for the OLED as well as the color screen, for a screen mounted the other way round.

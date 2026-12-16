@@ -107,7 +107,7 @@ PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on L
 | USB device name | Progestertone: what the computer calls the synth, its MIDI port and its sound input |
 | Read the three knobs | Off: turn it on only when the pots are fitted, as loose pins read noise |
 | Panel board: screen and encoders | Off: turn it on when the board is fitted. Then: which screen (SSD1306 OLED), its pins, how many encoders (4), and steps per click (4, for the usual EC11) |
-| Panel board, OLED | I2C address 0x3C |
+| Panel board, OLED | I2C address 0x3C, picture upside down off (turn it on for the wedge case) |
 | Panel board, ST7789 | Size 172 × 320 with an offset of 34, CS and RST tied on the board (−1), SPI mode 3 at 20 MHz, colors inverted (right for most of these), text amber (0xFFB000) on black, picture upside down off, red and blue swapped off, backlight on 3.3 V (or a GPIO) |
 | BLE MIDI name | Progestertone (29 characters at most) |
 | BLE MIDI short name | PRGSTRT1 (8 characters at most): the one in the advertisement itself, for scanners that don't ask for the full name |

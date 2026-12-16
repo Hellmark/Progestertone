@@ -19,7 +19,7 @@ typedef struct {
     int spi_hz;
     int short_side, long_side;               /* visible pixels, e.g. 172 and 320 */
     int gap;                                 /* first visible column of the controller's 240 */
-    bool upside_down, invert, bgr;
+    bool invert, bgr;
     uint32_t text_rgb, back_rgb;             /* 0xRRGGBB */
 } panel_st7789_config_t;
 
@@ -27,6 +27,7 @@ typedef struct {
     panel_screen_t screen;
     int sda_gpio, scl_gpio;          /* SSD1306 */
     uint8_t i2c_address;             /* SSD1306 */
+    bool upside_down;                /* either screen: picture turned 180 degrees */
     panel_st7789_config_t st7789;    /* ST7789 */
     int encoders;                    /* 1-4 */
     int a_gpio[MENU_ENCODERS], b_gpio[MENU_ENCODERS], push_gpio[MENU_ENCODERS];

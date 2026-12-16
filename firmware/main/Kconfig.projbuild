@@ -258,8 +258,11 @@ menu "Progestertone"
 
     config PROGESTERTONE_PANEL_UPSIDE_DOWN
         bool "Screen: turn the picture upside down"
-        depends on PROGESTERTONE_PANEL_SCREEN_ST7789
+        depends on PROGESTERTONE_PANEL
         default n
+        help
+            For a screen mounted the other way round, such as the OLED in
+            the wedge case, which goes in with its header toward the front.
 
     config PROGESTERTONE_PANEL_INVERT
         bool "Screen: invert colors"

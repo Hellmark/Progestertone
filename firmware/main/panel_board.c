@@ -102,6 +102,10 @@ static esp_err_t ssd1306_init(void)
     if (err == ESP_OK) {
         err = esp_lcd_panel_init(s_screen);
     }
+    if (err == ESP_OK && s_cfg.upside_down) {
+        /* the driver's init leaves both mirrors off; both on turns the picture round */
+        err = esp_lcd_panel_mirror(s_screen, true, true);
+    }
     if (err == ESP_OK) {
         err = esp_lcd_panel_disp_on_off(s_screen, true);
     }
@@ -238,7 +242,7 @@ static esp_err_t st7789_init(void)
         err = esp_lcd_panel_swap_xy(s_screen, true);
     }
     if (err == ESP_OK) {
-        err = esp_lcd_panel_mirror(s_screen, !c->upside_down, c->upside_down);
+        err = esp_lcd_panel_mirror(s_screen, !s_cfg.upside_down, s_cfg.upside_down);
     }
     if (err == ESP_OK) {
         err = esp_lcd_panel_set_gap(s_screen, 0, c->gap);

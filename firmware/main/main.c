@@ -472,7 +472,6 @@ static void panel_board_start_from_config(void)
             .short_side = CONFIG_PROGESTERTONE_PANEL_SHORT_SIDE,
             .long_side = CONFIG_PROGESTERTONE_PANEL_LONG_SIDE,
             .gap = CONFIG_PROGESTERTONE_PANEL_GAP,
-            .upside_down = CONFIG_PROGESTERTONE_PANEL_UPSIDE_DOWN,
             .invert = CONFIG_PROGESTERTONE_PANEL_INVERT,
             .bgr = CONFIG_PROGESTERTONE_PANEL_BGR,
             .text_rgb = CONFIG_PROGESTERTONE_PANEL_TEXT_COLOR,
@@ -484,6 +483,7 @@ static void panel_board_start_from_config(void)
         .scl_gpio = CONFIG_PROGESTERTONE_PANEL_SCL_GPIO,
         .i2c_address = CONFIG_PROGESTERTONE_PANEL_I2C_ADDRESS,
 #endif
+        .upside_down = CONFIG_PROGESTERTONE_PANEL_UPSIDE_DOWN,
         .encoders = CONFIG_PROGESTERTONE_PANEL_ENCODERS,
         .a_gpio = {CONFIG_PROGESTERTONE_PANEL_ENC1_A_GPIO},
         .b_gpio = {CONFIG_PROGESTERTONE_PANEL_ENC1_B_GPIO},
