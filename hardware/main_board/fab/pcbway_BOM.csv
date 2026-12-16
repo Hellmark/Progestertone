@@ -2,13 +2,14 @@ Item #,Designator,Qty,Manufacturer,Mfg Part #,Description / Value,Package/Footpr
 1,C1,1,Vishay,K104K15X7RF53L2,"100 nF, 50 V, X7R, 2.5 mm leads",C_Disc_D3.0mm_W1.6mm_P2.50mm,THT,
 2,"D1,D2,D3,D4",4,Vishay,BAT85S-TAP,"BAT85 Schottky diode, DO-35",D_DO-34_SOD68_P2.54mm_Vertical_AnodeUp,THT,"Standing, on the DO-34 footprint"
 3,J1,1,BOOMELE,PJ-307C,"3.5 mm TRS jack, 5 pins",Jack_3.5mm_PJ-307C,THT,
-4,J2,1,BOOMELE,2.54-1*6PFemale,"1 x 6 female header, 2.54 mm, 8.5 mm tall",GY-PCM5102_Socket,THT,"For the GY-PCM5102 board, which plugs in afterwards"
-5,J3,1,Molex,676432910,"USB-A socket, 4 pins, right angle, through-hole",USB_A_90deg,THT,
-6,J4,1,Hong Cheng,HC-PZ254-11.5L-1x3PZ,"1 x 3 male header, 2.54 mm, vertical",PinHeader_1x03_P2.54mm_Vertical,THT,
-7,J5,1,Hong Cheng,HC-PZ254-11.5L-1x1PZ,"1 x 1 male header, 2.54 mm, vertical",PinHeader_1x01_P2.54mm_Vertical,THT,
-8,J6,1,Hong Cheng,HC-PZ254-11.5L-1x22PZ,"1 x 22 male header, 2.54 mm, vertical",PinHeader_1x22_P2.54mm_Vertical,THT,
-9,J7,1,Hong Cheng,HC-PZ254-11.5L-1x18PZ,"1 x 18 male header, 2.54 mm, vertical",PinHeader_1x18_P2.54mm_Vertical,THT,
-10,R1,1,CCO,MF1/4W-220Ω±1% T,"220 ohm, 1%, 1/4 W metal film, standing",R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical,THT,
-11,R2,1,CCO,MF1/4W-1KΩ±1% T,"1 k, 1%, 1/4 W metal film, lying flat, 15.24 mm pitch",R_Axial_DIN0207_L6.3mm_D2.5mm_P15.24mm_Horizontal,THT,
-12,"U1A,U1B",2,Hong Cheng,HC-PM254-8.5H-1x22PZ,"1 x 22 female header, 2.54 mm, 8.5 mm tall",ESP32-S3_DevKit_Socket,THT,"Two rows, U1A and U1B in the placement files; the ESP32-S3 dev board plugs in afterwards"
-13,U2,1,Everlight,H11L1,"H11L1 optocoupler, DIP-6",DIP-6_W7.62mm_Socket,THT,"Soldered in directly, no socket; notch toward pin 1"
+4,J10,1,Hong Cheng,HC-PZ254-11.5L-1x8PZ,"1 x 8 male header, 2.54 mm, vertical",PinHeader_1x08_P2.54mm_Vertical,THT,
+5,"J11,J12",2,Hong Cheng,HC-PZ254-11.5L-1x2PZ,"1 x 2 male header, 2.54 mm, vertical",PinHeader_1x02_P2.54mm_Vertical,THT,
+6,"J13,J14,J5",3,Hong Cheng,HC-PZ254-11.5L-1x1PZ,"1 x 1 male header, 2.54 mm, vertical",PinHeader_1x01_P2.54mm_Vertical,THT,
+7,J2,1,BOOMELE,2.54-1*6PFemale,"1 x 6 female header, 2.54 mm, 8.5 mm tall",GY-PCM5102_Socket,THT,"For the GY-PCM5102 board, which plugs in afterwards"
+8,J3,1,Molex,676432910,"USB-A socket, 4 pins, right angle, through-hole",USB_A_90deg,THT,
+9,J4,1,Hong Cheng,HC-PZ254-11.5L-1x3PZ,"1 x 3 male header, 2.54 mm, vertical",PinHeader_1x03_P2.54mm_Vertical,THT,
+10,"J6,J7,J8,J9",4,Hong Cheng,HC-PZ254-11.5L-1x5PZ,"1 x 5 male header, 2.54 mm, vertical",PinHeader_1x05_P2.54mm_Vertical,THT,
+11,R1,1,CCO,MF1/4W-220Ω±1% T,"220 ohm, 1%, 1/4 W metal film, standing",R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical,THT,
+12,R2,1,CCO,MF1/4W-1KΩ±1% T,"1 k, 1%, 1/4 W metal film, lying flat, 15.24 mm pitch",R_Axial_DIN0207_L6.3mm_D2.5mm_P15.24mm_Horizontal,THT,
+13,"U1A,U1B",2,Hong Cheng,HC-PM254-8.5H-1x22PZ,"1 x 22 female header, 2.54 mm, 8.5 mm tall",ESP32-S3_DevKit_Socket,THT,"Two rows, U1A and U1B in the placement files; the ESP32-S3 dev board plugs in afterwards"
+14,U2,1,Everlight,H11L1,"H11L1 optocoupler, DIP-6",DIP-6_W7.62mm_Socket,THT,"Soldered in directly, no socket; notch toward pin 1"

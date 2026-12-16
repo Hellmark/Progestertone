@@ -54,7 +54,10 @@ def get_sym(lib_id):
 
 # ------------------------------------------------------------ placement (mm, A3 landscape, y down)
 POS = {
- 'U1': (220.98, 152.4), 'J6': (167.64, 152.4), 'J7': (284.48, 144.78),
+ 'U1': (220.98, 152.4),
+ 'J13': (167.64, 134.62), 'J6': (167.64, 167.64), 'J7': (167.64, 190.5), 'J12': (167.64, 210.82),
+ 'W1': (149.86, 101.6), 'J14': (284.48, 91.44), 'J10': (284.48, 116.84), 'J8': (284.48, 147.32),
+ 'J9': (284.48, 172.72), 'J11': (284.48, 195.58),
  'J1': (30.48, 63.5), 'D1': (63.5, 50.8), 'D2': (63.5, 68.58), 'D3': (83.82, 50.8), 'D4': (83.82, 68.58),
  'R1': (104.14, 50.8), 'U2': (134.62, 63.5), 'R2': (162.56, 50.8), 'C1': (162.56, 76.2),
  'J2': (45.72, 132.08), 'J3': (45.72, 190.5), 'J4': (101.6, 185.42), 'J5': (101.6, 205.74),
@@ -139,9 +142,10 @@ notes = [
  (20.32, 167.64, 'USB-A: a keyboard in host mode, on the native USB lines GPIO19/20 (also on the right USB-C of the dev board).'),
  (20.32, 171.45, 'Mode switch, DPDT on the case: pole 1 joins J4 pins 1 and 2 (GPIO8 to GND = host); pole 2 joins J4 pin 3 (5 V) to J5 (VBUS of the USB-A).'),
  (20.32, 175.26, 'Both poles closed in the same position, so the keyboard has power only in host mode.'),
- (160.02, 88.9, 'Dev board in two 1x22 sockets. J6, J7: a male pin 5.08 mm out from each socket pin, for the leads from the panel hub.'),
- (160.02, 92.71, 'J7 stops at IO21: GPIO19/20 go to the USB-A. Milled board: pads on the bottom only, GND plane on top,'),
- (160.02, 96.52, 'wire vias join GND between the layers. No copper under the antenna.'),
+ (160.02, 73.66, 'Panel: four KY-040s, the screen and two buttons on Dupont leads. 3.3 V is on the left row of the dev board only:'),
+ (160.02, 77.47, 'W1, a wire link over the DAC lines, takes it to ENC 1 and 2; one Dupont lead from 3V3 OUT to 3V3 IN takes it to the right side.'),
+ (160.02, 81.28, 'SCREEN: pins 1-4 the OLED (GND, VDD, SCK, SDA); an ST7789 uses all 8, its CS tied low and RST and BL to 3.3 V here.'),
+ (160.02, 85.09, 'Milled board: pads on the bottom only, GND plane on top, wire vias join GND between the layers. No copper under the antenna.'),
 ]
 for (x, y, t) in notes:
     out.append(f'(text "{t}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid {U()}))')
@@ -151,8 +155,8 @@ for lib_id, sym in used.items():
     s = list(sym); s[1] = f'"{lib_id}"'
     libs.append(dump(s))
 doc = (f'(kicad_sch (version 20230121) (generator eeschema) (uuid {ROOT}) (paper "A3")\n'
-       f'  (title_block (title "Progestertone main board") (date "2026-12-13") (rev "1")'
-       f' (comment 1 "ESP32-S3 dev board, TRS MIDI in, PCM5102A DAC, USB-A for a keyboard, mode switch, pins for the panel")'
+       f'  (title_block (title "Progestertone main board") (date "2026-12-14") (rev "2")'
+       f' (comment 1 "ESP32-S3 dev board, TRS MIDI in, PCM5102A DAC, USB-A for a keyboard, mode switch, headers for the panel")'
        f' (comment 2 "100 x 70 mm, milled double-sided, all through-hole"))\n'
        f'  (lib_symbols\n    ' + '\n    '.join(libs) + '\n  )\n  '
        + '\n  '.join(out) +

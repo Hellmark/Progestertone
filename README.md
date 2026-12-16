@@ -39,7 +39,7 @@ The ESP32-S3-WROOM-1 N16R8 dev board with two USB-C ports:
 
 The S3 has one native USB port, so the synth is either a USB device to a computer or a USB host for a keyboard, not both at once. A switch chooses: see [USB](#usb). The TRS jack and BLE MIDI work either way.
 
-The [main board](hardware/main_board/README.md) holds the dev board and everything that connects to the outside: the TRS MIDI in jack, the DAC board, a USB-A socket for a keyboard and the mode switch's headers, with rows of pins for the panel's leads. It is drawn for milling on a 100 × 70 mm blank.
+The [main board](hardware/main_board/README.md) holds the dev board and everything that connects to the outside: the TRS MIDI in jack, the DAC board, a USB-A socket for a keyboard and the mode switch's headers, and the panel's headers. It is drawn for milling on a 100 × 70 mm blank.
 
 ## Firmware
 
@@ -55,7 +55,7 @@ ESP-IDF (v6.1), in [`firmware/`](firmware/). How the code fits together, the des
 | TRS MIDI in (H11L1) | Written, builds |
 | BLE MIDI in, advertised as "Progestertone" | Runs on the board: pairs with a Linux computer, and notes sent over Bluetooth play in tune with no dropouts. |
 | Knobs (duty, decay, vibrato rate) | Written, builds; off by default |
-| Panel board: a screen and four push encoders, with pages of settings | Written, builds; off by default. Checked on a PC: what each encoder sends, saving a preset, and that every value fits on the screen. Its hub board is drawn, not milled yet. |
+| Panel board: a screen and four push encoders, with pages of settings | Written, builds; off by default. Checked on a PC: what each encoder sends, saving a preset, and that every value fits on the screen. Its headers are on the main board. |
 | USB MIDI and USB sound input, or USB host, with a switch | USB device runs on the board: it shows up as "Progestertone", a MIDI port and a 48 kHz mono sound input; notes sent to it come back in tune with no dropouts. USB host not run yet. |
 
 ### Pins
@@ -74,7 +74,7 @@ The synth's own pins are all on the dev board's left row, so the board can keep 
 | 48 | The board's RGB LED: BLE status |
 | 19, 20 | The native USB port's D− and D+ (fixed, and wired to the right USB-C already) |
 | 1, 2 | Panel board: the screen. OLED: SDA and SCL (marked SCK on some modules). ST7789: DIN and CLK |
-| 21, 7, 3 | Panel board, ST7789 only: DC, CS and RST |
+| 21 | Panel board, ST7789 only: DC. The main board ties its CS low and its RST to 3.3 V. |
 | 9, 10, 11 | Panel board: encoder 1 (top left): A (CLK), B (DT), push (SW) |
 | 12, 13, 14 | Panel board: encoder 2 (top right) |
 | 42, 41, 40 | Panel board: encoder 3 (bottom left) |
@@ -106,7 +106,7 @@ PORT is the left USB-C port (COM), usually `/dev/ttyUSB0` or `/dev/ttyACM0` on L
 | Read the three knobs | Off: turn it on only when the pots are fitted, as loose pins read noise |
 | Panel board: screen and encoders | Off: turn it on when the board is fitted. Then: which screen (SSD1306 OLED), its pins, how many encoders (4), and steps per click (4, for the usual EC11) |
 | Panel board, OLED | I2C address 0x3C |
-| Panel board, ST7789 | Size 172 × 320 with an offset of 34, SPI mode 0 at 20 MHz, colors inverted (right for most of these), text amber (0xFFB000) on black, picture upside down off, red and blue swapped off, backlight on 3.3 V (or a GPIO) |
+| Panel board, ST7789 | Size 172 × 320 with an offset of 34, CS and RST tied on the board (−1), SPI mode 3 at 20 MHz, colors inverted (right for most of these), text amber (0xFFB000) on black, picture upside down off, red and blue swapped off, backlight on 3.3 V (or a GPIO) |
 | BLE MIDI name | Progestertone (29 characters at most) |
 | BLE MIDI short name | PRGSTRT1 (8 characters at most): the one in the advertisement itself, for scanners that don't ask for the full name |
 | Pairing button GPIO | None: BOOT only |
@@ -308,7 +308,7 @@ The key picks the setting by its place in two octaves, counted from any C whose 
 
 For playing without a keyboard's knobs, or to see what is set: a screen and four push encoders, bare EC11s or KY-040 modules, set out as the screen's four places. The screen shows a page of four settings, each above the encoder that turns it.
 
-The screen and the encoders mount on the case front by themselves, with Dupont leads to a small hub board that joins them to the dev board: [hardware/panel_hub](hardware/panel_hub/README.md) has the board, ready for milling, and the pin-by-pin wiring.
+The screen and the encoders mount on the case front by themselves, with Dupont leads to their headers on the main board: [hardware/main_board](hardware/main_board/README.md#the-panel) has the headers' pins.
 
 | Page | Top left | Top right | Bottom left | Bottom right |
 |---|---|---|---|---|
@@ -344,7 +344,7 @@ ST7789 notes:
 - A picture cut off along one long edge, with garbage along the other, means the offset is wrong for that screen. 172 × 320 screens use 34, 170 × 320 use 35, 240 × 320 use 0.
 - Black showing as white: turn off "invert colors". Blue showing as red: turn on "red and blue swapped".
 - Upside down: turn on "turn the picture upside down".
-- A module with no CS pin: set CS to −1 and try SPI mode 3.
+- CS and RST wired to GPIOs instead of tied on the board: set their GPIOs in the settings. SPI mode 0 works then too.
 - Garbled now and then over long leads: lower the SPI clock.
 
 ### BLE pairing

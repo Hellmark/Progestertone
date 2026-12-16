@@ -3,9 +3,9 @@
     "GenerationSoftware": {
       "Vendor": "KiCad",
       "Application": "Pcbnew",
-      "Version": "10.0.8+dfsg-1"
+      "Version": "10.0.8+b1"
     },
-    "CreationDate": "2026-12-14T18:30:33-06:00"
+    "CreationDate": "2026-12-15T20:44:56-06:00"
   },
   "GeneralSpecs": {
     "ProjectId": {

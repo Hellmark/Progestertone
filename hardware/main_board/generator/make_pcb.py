@@ -1,4 +1,4 @@
-"""Builds ../kicad/main_board.kicad_pcb from design.py: places the parts, routes
+"""Builds ../kicad/main_board.kicad_pcb (v2) from design.py: places the parts, routes
 every signal on the bottom layer with a small grid router, joins GND to the top
 plane through wire vias, and adds the pours and the antenna keep-out. Adapted
 from the panel hub's generator (from HRT's, and that from The_SynthNES's) for a
@@ -9,7 +9,7 @@ import numpy as np
 import pcbnew
 from design import (COMP, BOARD_W, BOARD_H, ROUTE_ORDER, TRACK_W, CLEARANCE, PAD_D, VIA_D, VIA_DRILL,
                     EDGE_CLEAR, HOLE_CLEAR, KEEPOUT, FLAT_PARTS, PAD_SIZE, DRILL_KEEP, DEV_PIN_NAMES,
-                    OUT_L, OUT_R, OUT_R_PINS, DEV_PINS, pin_y, dev_net, DEV_X, DEV_Y, USB_X, USB_Y, R2_X)
+                    DEV_PINS, pin_y, ROW_L, ROW_R, P as PITCH, dev_net, DEV_X, DEV_Y, USB_X, USB_Y, R2_X, W1_X)
 
 OX, OY = 100.0, 100.0          # board origin on the KiCad sheet
 G = 0.25                        # router grid (mm)
@@ -116,9 +116,11 @@ for ref, (libid, value, fpid, pinmap, place) in COMP.items():
 for ref, fp in fps.items():
     for p in fp.Pads():
         if p.GetNetCode() == 0 and p.GetAttribute() != pcbnew.PAD_ATTRIB_NPTH:
-            if ref not in ('J1', 'U2'):
+            if ref not in ('J1', 'U2', 'U1'):
                 sys.exit(f'{ref} pad {p.GetNumber()} has no net')
-            name = f'unconnected-({ref}-Pad{p.GetNumber()})'
+            # KiCad puts a named pin's name in the net name (the dev board's pins are named)
+            pin = DEV_PIN_NAMES[int(p.GetNumber())] + '-' if ref == 'U1' else ''
+            name = f'unconnected-({ref}-{pin}Pad{p.GetNumber()})'
             ni = pcbnew.NETINFO_ITEM(board, name); board.Add(ni); p.SetNet(ni)
 
 # The USB-A's two shell tabs (both SH) are joined through the shell: tell KiCad,
@@ -127,7 +129,7 @@ fps['J3'].SetDuplicatePadNumbersAreJumpers(True)
 # Its GND pin and tabs join the bottom GND copper solidly, not by thermal
 # spokes: the track between them bends inside a tab's spoke gap, and the copper
 # there would come out narrower than a track.
-for p in fps['J3'].Pads():
+for p in list(fps['J3'].Pads()) + [q for q in fps['U2'].Pads() if q.GetNumber() == '5']:
     if p.GetNetname() == 'GND':
         p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 
@@ -404,19 +406,20 @@ for ref, fp in fps.items():
     for t in list(fp.GraphicalItems()):
         if t.GetClass() == 'PCB_TEXT' and t.GetLayer() == pcbnew.F_Fab:
             fp.Remove(t)
-# What each breakout pin carries, beside it (the GPIO number, or 3V3, 5V, GND...)
-for i in range(DEV_PINS):
-    silk(DEV_PIN_NAMES[i + 1].replace('IO', '').replace('5VIN', '5V'), OUT_L - 3.2, pin_y(i), 0.8)
-for i in range(OUT_R_PINS):
-    silk(DEV_PIN_NAMES[i + 23].replace('IO', ''), OUT_R + 3.2, pin_y(i), 0.8)
 # Part names, for the drawing (the board itself has no silkscreen)
-NAMES = [('R2 1k, flat', R2_X + 2.0, 23.1, 90), ('SWITCH', 40.0, 53.6, 0), ('5V OUT', 80.0, 64.0, 0),
-         ('USB-A', USB_X + 3.5, 66.6, 0),
-         ('PINS', OUT_L, 11.6, 0), ('PINS', OUT_R, 11.6, 0)]
-for (t, x, y, rot) in NAMES:
-    silk(t, x, y, 0.9, rot=rot)
+for ref, fp in fps.items():
+    if ref.startswith('J') and ref not in ('J1', 'J2', 'J3'):
+        bb = fp.GetBoundingBox(False)
+        x0, y0, x1, y1 = bx(bb.GetX()), by(bb.GetY()), bx(bb.GetRight()), by(bb.GetBottom())
+        v = fp.GetValue()
+        if v == 'BTN 2': silk(v, (x0 + x1) / 2, y0 - 0.9, 0.9)          # above it: W1's end is to its left
+        elif x1 - x0 > y1 - y0: silk(v, x0 - 0.6 - 0.45 * len(v), (y0 + y1) / 2, 0.9)   # left of a header lying across
+        else: silk(v, x1 + 0.9, (y0 + y1) / 2, 0.9, rot=90)
+silk('R2 1k, flat', R2_X + 2.0, 26.1, 0.9, rot=90)
+silk('W1 wire link', W1_X + 2.0, 31.6, 0.9, rot=90)
+silk('USB-A', USB_X + 3.5, BOARD_H - 3.4, 0.9)
 silk('ANTENNA: NO COPPER', (KEEPOUT[0] + KEEPOUT[2]) / 2, 4.0, 1.0)
-silk('Progestertone main board v1', 22.0, 8.0, 1.2, pcbnew.B_SilkS)
+silk('Progestertone main board v2', (KEEPOUT[0] + KEEPOUT[2]) / 2, 8.0, 1.2, pcbnew.B_SilkS)
 
 pcbnew.SaveBoard(OUT, board)
 

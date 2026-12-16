@@ -192,18 +192,19 @@ menu "Progestertone"
         int "Screen CS GPIO"
         depends on PROGESTERTONE_PANEL_SCREEN_ST7789
         range -1 48
-        default 7
+        default -1
         help
-            -1 when the module has no CS pin (it is tied low on the module);
-            those usually need SPI mode 3.
+            -1 when CS is tied low: the main board ties it to GND, and some
+            modules have no CS pin at all. Those need SPI mode 3.
 
     config PROGESTERTONE_PANEL_RST_GPIO
         int "Screen RST GPIO"
         depends on PROGESTERTONE_PANEL_SCREEN_ST7789
         range -1 48
-        default 3
+        default -1
         help
-            -1 when RST is tied to 3.3 V; the screen is then reset by command.
+            -1 when RST is tied to 3.3 V, as the main board ties it; the
+            screen is then reset by command.
 
     config PROGESTERTONE_PANEL_BL_GPIO
         int "Screen backlight (BL) GPIO"
@@ -218,7 +219,10 @@ menu "Progestertone"
         int "Screen SPI mode"
         depends on PROGESTERTONE_PANEL_SCREEN_ST7789
         range 0 3
-        default 0
+        default 3
+        help
+            3 for CS tied low (CS -1), as on the main board. With CS on a
+            GPIO, 0 works too.
 
     config PROGESTERTONE_PANEL_SPI_MHZ
         int "Screen SPI clock (MHz)"
