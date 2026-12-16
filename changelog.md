@@ -49,3 +49,5 @@ The case's face now rolls into the screen opening with a soft round, as the term
 The encoders turned out to have no thread on their collars, so they can't hang from nuts: each one now screws to two posts under the case's deck instead, with its metal frame pressed against the deck and its collar coming up through it. The posts and the room around the modules come from measurements of the HW-040 boards themselves, which are shorter than first assumed. The screen plate is shortened at the bottom so the leads from the top row of encoders pass under it.
 
 The case is 8 mm shorter, 142 mm deep, now that the encoders' real size is known. Its screen now sits at the back of a deep surround that flares out to a wide, rounded opening in the face, and the screen itself is cushion-shaped with slightly bowed sides, closer to the terminal's picture tube than the plain rounded hole before.
+
+The screen surround's walls now curve, rolling in from the face and easing back to the screen, so it looks like the terminal's soft cowl rather than the flat bevel of a later monitor.

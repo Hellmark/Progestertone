@@ -57,14 +57,14 @@ The HW-040, measured (shaft at the origin, header pointing back):
 
 ## Screen
 
-As on the ADM-3A, the screen sits at the back of a deep surround that flares out to a wide, rounded opening in the face, and the screen itself is cushion-shaped like a picture tube's face:
+As on the ADM-3A, the screen sits at the back of a deep surround whose walls curve: they roll in steeply from the face, then run back to the screen at a gentler slope, so it reads as a soft cowl rather than a flat bevel. The screen itself is cushion-shaped like a picture tube's face:
 
 | | |
 |---|---|
-| Opening in the face | 98 × 46 mm, 8 mm corners, its edge rounded 1.5 mm |
-| Screen, 10 mm behind the face | About 88 × 33 mm, sides bowed out 1 mm, 6 mm corners |
-| Flare | 40° at the top (steep enough to print without support), 25° at the sides and the bottom |
-| Screen plate | 104 × 48 × 2 mm, screwed to the back of the surround: M3 into 2.5 mm pilots 5 mm deep, 2.2 mm from the flare at the closest |
+| Opening in the face | 98 × 46 mm, 8 mm corners |
+| Screen, 10 mm behind the face | About 88 × 31 mm, sides bowed out 1 mm, 6 mm corners |
+| Walls | Curved: about 60° from the screen's axis at the face, easing to about 36° at the top and 20 to 25° at the sides and the bottom further back (the top stays steep enough to print without support) |
+| Screen plate | 104 × 48 × 2 mm, screwed to the back of the surround: M3 into 2.5 mm pilots 5 mm deep, 3.4 mm from the surround at the closest |
 
 The surround is solid behind the face, and the screen is the black face of the plate showing through it. Each kind of screen gets a plate of its own, so the case takes another screen by printing a new plate. The first plate is for the 0.96" OLED: a 23 × 12.5 mm window over its display, centered in the screen, and four 2.5 mm standoffs on its back for the module's M2 holes.
 
