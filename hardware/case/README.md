@@ -45,7 +45,7 @@ x is seen from the front, positive to the right. The top row's plugs reach back 
 
 ## Screen
 
-The opening in the face is 74 × 44 mm with 7 mm corners. Behind it, a 6 mm tunnel ends in a flange, and the screen plate screws to the back of the flange, 11.4 mm behind the face. Each kind of screen gets a plate of its own, so the case takes another screen by printing a new plate. The first plate is for the 0.96" OLED: a 23 × 12.5 mm window over its display, and four 2.5 mm standoffs for the module's M2 holes.
+As on the ADM-3A, the face rolls into the screen opening: a 5 mm round takes it from 74 × 44 mm at the face to 64 × 34 mm (4 mm corners), and the opening runs back at that size through a solid frame. The screen plate screws to the back of the flange behind it, 11.4 mm behind the face, which copies the original's deep-set tube (about 2 inches, 14 mm at this scale); nothing else needs that depth. Each kind of screen gets a plate of its own, so the case takes another screen by printing a new plate. The first plate is for the 0.96" OLED: a 23 × 12.5 mm window over its display, and four 2.5 mm standoffs for the module's M2 holes.
 
 ## Rear panel
 

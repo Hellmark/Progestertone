@@ -17,3 +17,6 @@ hardware/*/fab/kicad/.history/
 hardware/*/erc.txt
 hardware/*/drc.txt
 __pycache__/
+
+# SolidCraft lock files (a design open in the app)
+.~*.lock
