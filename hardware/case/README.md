@@ -1,6 +1,6 @@
 # Progestertone case
 
-A 3D-printed case for the [main board](../main_board/README.md), styled after a 1970s video terminal (the Lear Siegler ADM-3A): a cream shell with the screen set deep in its face and the four encoders on the sloping keyboard deck, on a dark plinth that carries the board and the rear connector panel. Outside size: 110 × 150 × 96 mm.
+A 3D-printed case for the [main board](../main_board/README.md), styled after a 1970s video terminal (the Lear Siegler ADM-3A): a cream shell with the screen set deep in its face and the four encoders on the sloping keyboard deck, on a dark plinth that carries the board and the rear connector panel. Outside size: 110 × 142 × 96 mm.
 
 **First draft, not printed yet.** Several sizes are not measured yet; see [Still to measure](#still-to-measure).
 
@@ -12,7 +12,7 @@ A 3D-printed case for the [main board](../main_board/README.md), styled after a 
 
 | Part | File | Print | Color |
 |---|---|---|---|
-| Shell | `Progestertone_case_shell.stl` | Upright on its open bottom, with supports inside (under the deck, the top and the screen tunnel) | Cream |
+| Shell | `Progestertone_case_shell.stl` | Upright on its open bottom, with supports inside (under the deck, the top and the screen surround) | Cream |
 | Tray | `Progestertone_case_tray.stl` | Floor down, no supports | Dark grey |
 | Screen plate, OLED | `Progestertone_case_plate_oled.stl` | Face down | Black |
 
@@ -27,7 +27,7 @@ All screws are self-tapping: M3 into 2.5 mm pilot holes, M2 into 1.6 mm ones.
 | Board to tray | 3 | M3 × 6 | Down through H1, H2 and H3 into the tray's standoffs |
 | Shell to tray, front | 2 | M3 × 16 | Up through the plinth (counterbored) into bosses under the deck |
 | Shell to tray, back | 2 | M3 × 8 | In through the shell's back wall into blocks on the rear panel |
-| Screen plate to flange | 4 | M3 × 6 | From inside, through the plate into the flange behind the screen |
+| Screen plate to surround | 4 | M3 × 6 | From inside, through the plate into the back of the screen surround |
 | Encoders to deck | 8 | M2 × 5 | Up through each HW-040's two holes into the posts under the deck |
 | OLED to screen plate | 4 | M2 × 4 | Through the module's corner holes into the plate's standoffs |
 
@@ -42,7 +42,7 @@ The encoders are HW-040 modules (the KY-040 board): a 26 × 18.5 mm board with a
 | ENC 3, bottom left | −10.25 | 16 |
 | ENC 4, bottom right | +30.75 | 16 |
 
-x is seen from the front, positive to the right. Every module has its holes on the right. The top row's plugs reach back under the screen frame, 2.6 mm below it, and end about 69 mm from the front, over 6 mm short of the dev board's antenna end.
+x is seen from the front, positive to the right. Every module has its holes on the right. The top row's plugs reach back under the screen surround, 3.9 mm below it, and end about 69 mm from the front, 4 mm short of the dev board's antenna end.
 
 The HW-040, measured (shaft at the origin, header pointing back):
 
@@ -57,7 +57,16 @@ The HW-040, measured (shaft at the origin, header pointing back):
 
 ## Screen
 
-As on the ADM-3A, the face rolls into the screen opening: a 5 mm round takes it from 74 × 44 mm at the face to 64 × 34 mm (4 mm corners), and the opening runs back at that size through a solid frame. The screen plate screws to the back of the flange behind it, 11.4 mm behind the face (the flange and the plate stop 4 mm up the face, so the top row's plugs pass under them), which copies the original's deep-set tube (about 2 inches, 14 mm at this scale); nothing else needs that depth. Each kind of screen gets a plate of its own, so the case takes another screen by printing a new plate. The first plate is for the 0.96" OLED: a 23 × 12.5 mm window over its display, and four 2.5 mm standoffs for the module's M2 holes.
+As on the ADM-3A, the screen sits at the back of a deep surround that flares out to a wide, rounded opening in the face, and the screen itself is cushion-shaped like a picture tube's face:
+
+| | |
+|---|---|
+| Opening in the face | 98 × 46 mm, 8 mm corners, its edge rounded 1.5 mm |
+| Screen, 10 mm behind the face | About 88 × 33 mm, sides bowed out 1 mm, 6 mm corners |
+| Flare | 40° at the top (steep enough to print without support), 25° at the sides and the bottom |
+| Screen plate | 104 × 48 × 2 mm, screwed to the back of the surround: M3 into 2.5 mm pilots 5 mm deep, 2.2 mm from the flare at the closest |
+
+The surround is solid behind the face, and the screen is the black face of the plate showing through it. Each kind of screen gets a plate of its own, so the case takes another screen by printing a new plate. The first plate is for the 0.96" OLED: a 23 × 12.5 mm window over its display, centered in the screen, and four 2.5 mm standoffs on its back for the module's M2 holes.
 
 ## Rear panel
 
@@ -90,4 +99,4 @@ The switch sits above the USB-A socket whose 5 V it switches. The gap between th
 | `Progestertone_case.sc` | The SolidCraft design. Its `Ref_` bodies stand in for the board, the dev board, the DAC, the switch and the encoders, to check clearances; they are not printed. |
 | `Progestertone_case.step` | Shell, tray and OLED plate, for other CAD programs |
 | `Progestertone_case_*.stl` | One file per printed part |
-| `case_front.png`, `case_back.png` | The renders above |
+| `case_front.png`, `case_back.png`, `case_encoders_below.png` | The renders above |
